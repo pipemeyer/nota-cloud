@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Solicitudes de derechos{% endblock %}
+{% block contenido %}
+<h1>Solicitudes de derechos</h1>
+<p class="bajada">Plazo general: 30 días corridos desde el ingreso, prorrogable una vez por 30 días más. Bloqueo temporal: 2 días hábiles.</p>
+
+<div class="tarjetas">
+  <div class="tarjeta"><b>{{ resumen.abiertas }}</b><span>abiertas</span></div>
+  <div class="tarjeta"><b>{{ resumen.por_vencer }}</b><span>vencen en 5 días o menos</span></div>
+  <div class="tarjeta"><b>{{ resumen.vencidas }}</b><span>vencidas</span></div>
+</div>
+
+<form class="filtros" method="get">
+  <label>Estado<br><select name="estado">
+    <option value="abiertas" {% if filtros.estado == "abiertas" %}selected{% endif %}>Abiertas</option>
+    <option value="cerradas" {% if filtros.estado == "cerradas" %}selected{% endif %}>Respondidas</option>
+    <option value="todas" {% if filtros.estado == "todas" %}selected{% endif %}>Todas</option>
+  </select></label>
+  <label>Derecho<br><select name="derecho"><option value="">Todos</option>
+    {% for valor, nombre in derechos %}<option value="{{ valor }}" {% if filtros.derecho == valor %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+  </select></label>
+  <button type="submit">Filtrar</button>
+</form>
+
+<table>
+  <thead><tr><th>Folio</th><th>Derecho</th><th>Titular</th><th>Ingreso</th><th>Fecha límite</th><th>Estado</th><th>Plazo</th></tr></thead>
+  <tbody>
+  {% for s in solicitudes %}
+    <tr>
+      <td><a href="{{ s.get_absolute_url }}">{{ s.folio }}</a></td>
+      <td>{{ s.get_derecho_display }}</td>
+      <td>{{ s.titular_nombre }}</td>
+      <td>{{ s.fecha_ingreso|date:"d-m-Y" }}</td>
+      <td>{{ s.fecha_limite|date:"d-m-Y" }}{% if s.prorrogada %} <span class="etiqueta">prorrogada</span>{% endif %}</td>
+      <td>{{ s.get_estado_display }}</td>
+      <td>{% include "privacidad/_semaforo.html" %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7">No hay solicitudes que coincidan con el filtro.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

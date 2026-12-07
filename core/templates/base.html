@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}{% endblock %} · {{ brand.name }}</title>
+  <style>
+    :root { --marca: {{ brand.primary_color }}; --borde: #d9dee5; --suave: #f5f7fa; --texto: #1d2733; --gris: #5b6b7c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--texto); background: var(--suave); }
+    header { background: var(--marca); color: #fff; padding: .8rem 1.5rem; display: flex; gap: 2rem; align-items: center; }
+    header .marca { font-weight: 700; display: flex; gap: .6rem; align-items: center; }
+    header img { height: 28px; }
+    header nav a { color: #fff; text-decoration: none; margin-right: 1.2rem; opacity: .85; }
+    header nav a.activo, header nav a:hover { opacity: 1; text-decoration: underline; }
+    header .usuario { margin-left: auto; font-size: .9rem; opacity: .85; }
+    main { max-width: 1200px; margin: 1.5rem auto; padding: 0 1.5rem; }
+    h1 { font-size: 1.5rem; margin: 0 0 .3rem; }
+    .bajada { color: var(--gris); margin: 0 0 1.2rem; }
+    .tarjetas { display: flex; gap: 1rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+    .tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 8px; padding: .8rem 1.1rem; min-width: 150px; }
+    .tarjeta b { display: block; font-size: 1.6rem; }
+    .tarjeta span { color: var(--gris); font-size: .85rem; }
+    .panel { background: #fff; border: 1px solid var(--borde); border-radius: 8px; padding: 1rem 1.2rem; margin-bottom: 1.2rem; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--borde); border-radius: 8px; overflow: hidden; }
+    th, td { text-align: left; padding: .55rem .75rem; border-bottom: 1px solid var(--borde); vertical-align: top; font-size: .92rem; }
+    th { background: var(--suave); font-weight: 600; color: var(--gris); font-size: .8rem; text-transform: uppercase; letter-spacing: .02em; }
+    td a { color: var(--marca); font-weight: 600; text-decoration: none; }
+    form.filtros { display: flex; gap: .6rem; margin-bottom: 1rem; flex-wrap: wrap; align-items: end; }
+    select, input, textarea { font: inherit; padding: .35rem .5rem; border: 1px solid var(--borde); border-radius: 5px; }
+    button { font: inherit; background: var(--marca); color: #fff; border: 0; border-radius: 5px; padding: .4rem .9rem; cursor: pointer; }
+    .etiqueta { display: inline-block; padding: .1rem .5rem; border-radius: 99px; font-size: .78rem; background: #e8edf3; margin: 0 .2rem .2rem 0; white-space: nowrap; }
+    .sensible { background: #fde8e8; color: #9b1c1c; }
+    .reservado { background: #2b2b2b; color: #fff; }
+    .terceros { background: #e6e1f7; color: #4a2c91; }
+    .vencida { background: #c62828; color: #fff; }
+    .por_vencer { background: #f9a825; color: #222; }
+    .en_plazo { background: #dcefdc; color: #1b5e20; }
+    .a_tiempo { background: #e8edf3; }
+    .fuera_de_plazo { background: #fde8e8; color: #9b1c1c; }
+    dl { display: grid; grid-template-columns: 220px 1fr; gap: .45rem 1rem; margin: 0; }
+    dt { color: var(--gris); }
+    dd { margin: 0; }
+    .mensajes { list-style: none; padding: 0; }
+    .mensajes li { background: #dcefdc; padding: .5rem .9rem; border-radius: 6px; }
+    .errores { color: #9b1c1c; }
+    .volver { display: inline-block; margin-bottom: .8rem; color: var(--gris); }
+    ol.historial { padding-left: 1.2rem; margin: 0; }
+    ol.historial li { margin-bottom: .4rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="marca">{% if brand.logo_url %}<img src="{{ brand.logo_url }}" alt="">{% endif %}{{ brand.name }}</div>
+    <nav>
+      {% url 'privacidad:inventario' as url_inventario %}{% url 'privacidad:solicitudes' as url_solicitudes %}
+      <a href="{{ url_inventario }}" {% if request.path|slice:":22" == url_inventario %}class="activo"{% endif %}>Inventario de datos</a>
+      <a href="{{ url_solicitudes }}" {% if request.path|slice:":24" == url_solicitudes %}class="activo"{% endif %}>Solicitudes de derechos</a>
+    </nav>
+    {% if user.is_authenticated %}<div class="usuario">{{ user.get_username }}</div>{% endif %}
+  </header>
+  <main>
+    {% if messages %}<ul class="mensajes">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+    {% block contenido %}{% endblock %}
+  </main>
+</body>
+</html>

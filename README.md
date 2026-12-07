@@ -4,7 +4,7 @@ Plataforma propia de gobernanza de datos y ecosistema operativo escolar. "Nota C
 
 Clientes previstos: Corporación Educacional El Bosque y SERT Chile. SERT es el piloto; lo que se construya ahí se reutiliza en El Bosque.
 
-**Estado:** base técnica inicial. Todavía no hay módulos implementados.
+**Estado:** base técnica inicial y primer módulo del piloto SERT (inventario de datos y solicitudes de derechos), con datos ficticios para revisión.
 
 ## Decisiones base
 
@@ -18,7 +18,8 @@ Clientes previstos: Corporación Educacional El Bosque y SERT Chile. SERT es el 
 
 ```
 nota/              configuración del proyecto (settings, urls, wsgi)
-core/              app base: salud del servicio y utilidades comunes
+core/              app base: salud del servicio, marca y plantilla base
+privacidad/        inventario de datos personales y solicitudes de derechos
 config/instalaciones/   plantillas de variables por instalación (sin secretos)
 requirements.txt
 manage.py
@@ -38,8 +39,24 @@ Con `DJANGO_DEBUG=1` no hace falta `DJANGO_SECRET_KEY`. En cualquier otro caso e
 
 Para correr contra PostgreSQL, define `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_HOST`.
 
+## Módulo de privacidad (piloto SERT)
+
+- **Inventario** (`/privacidad/inventario/`): cada dato personal con qué es, de quién, para qué se usa, base de licitud, en qué sistema está, qué roles lo ven, si es sensible, su nivel de acceso (común, caso reservado, entrega a terceros) y si puede procesarse con IA. Un caso reservado nunca se marca como apto para IA.
+- **Solicitudes de derechos** (`/privacidad/solicitudes/`): acceso, rectificación, supresión, oposición, portabilidad y bloqueo temporal. Estados: recibida, en revisión, prorrogada y respondida (acogida, acogida en parte o denegada). Cada cambio queda en el historial y una solicitud respondida no se reabre.
+- **Plazos** (`privacidad/plazos.py`), según el art. 11 de la Ley 19.628 modificada por la Ley 21.719: 30 días corridos desde el ingreso, prorrogables una sola vez por 30 días corridos con motivo; el bloqueo temporal se responde en 2 días hábiles y no se prorroga. Los días hábiles excluyen fines de semana y los feriados cargados en el admin.
+- Las pantallas piden sesión. Para revisar con datos ficticios:
+
+```bash
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py cargar_datos_ficticios     # --borrar para recargar
+python manage.py runserver
+```
+
+Los sistemas, roles y datos de la carga ficticia son genéricos y se reemplazan por los reales al terminar el levantamiento con SERT.
+
 ## Pendientes
 
 - Infraestructura como código en AWS (RDS, S3 con KMS, Textract, Bedrock).
 - Autenticación y roles.
-- Primer módulo del piloto SERT: inventario de datos y solicitudes de derechos.
+- Privacidad: matriz de permisos por rol (hoy cualquier usuario con sesión ve todo), brechas de seguridad y bóveda de datos sensibles.

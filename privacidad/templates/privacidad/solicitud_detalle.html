@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block titulo %}{{ solicitud.folio }}{% endblock %}
+{% block contenido %}
+<a class="volver" href="{% url 'privacidad:solicitudes' %}">← Solicitudes</a>
+<h1>{{ solicitud.folio }} · {{ solicitud.get_derecho_display }}</h1>
+<p class="bajada">{{ solicitud.get_estado_display }} · {% include "privacidad/_semaforo.html" with s=solicitud %}</p>
+
+<div class="panel">
+  <dl>
+    <dt>Titular</dt><dd>{{ solicitud.titular_nombre }}</dd>
+    <dt>Contacto</dt><dd>{{ solicitud.titular_contacto }}</dd>
+    <dt>Canal</dt><dd>{{ solicitud.get_canal_display }}</dd>
+    <dt>Qué pide</dt><dd>{{ solicitud.detalle|linebreaksbr }}</dd>
+    <dt>Fecha de ingreso</dt><dd>{{ solicitud.fecha_ingreso|date:"d-m-Y" }}</dd>
+    <dt>Fecha límite</dt><dd>{{ solicitud.fecha_limite|date:"d-m-Y" }}
+      ({% if solicitud.derecho == "bloqueo" %}2 días hábiles{% elif solicitud.prorrogada %}30 + 30 días corridos, con prórroga{% else %}30 días corridos{% endif %})</dd>
+    {% if solicitud.prorrogada %}<dt>Motivo de la prórroga</dt><dd>{{ solicitud.motivo_prorroga|linebreaksbr }}</dd>{% endif %}
+    {% if solicitud.fecha_respuesta %}
+      <dt>Fecha de respuesta</dt><dd>{{ solicitud.fecha_respuesta|date:"d-m-Y" }}</dd>
+      <dt>Respuesta</dt><dd>{{ solicitud.respuesta|linebreaksbr|default:"—" }}</dd>
+    {% endif %}
+  </dl>
+</div>
+
+<h2>Datos involucrados</h2>
+<table>
+  <thead><tr><th>Dato</th><th>Sistema</th><th>Clasificación</th></tr></thead>
+  <tbody>
+  {% for d in datos %}
+    <tr><td><a href="{{ d.get_absolute_url }}">{{ d.nombre }}</a></td><td>{{ d.sistema }}</td>
+      <td>{% if d.es_sensible %}<span class="etiqueta sensible">Sensible</span>{% endif %}{% if d.nivel_acceso != "comun" %}<span class="etiqueta {{ d.nivel_acceso }}">{{ d.get_nivel_acceso_display }}</span>{% endif %}</td></tr>
+  {% empty %}
+    <tr><td colspan="3">Sin datos asociados.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if form %}
+<h2>Cambiar estado</h2>
+<div class="panel">
+  <form method="post">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="errores">{{ form.non_field_errors }}</div>{% endif %}
+    <p>{{ form.estado.label_tag }} {{ form.estado }}</p>
+    <p>{{ form.nota.label_tag }}<br>{{ form.nota }}<br><small>{{ form.nota.help_text }}</small></p>
+    <button type="submit">Guardar</button>
+  </form>
+</div>
+{% endif %}
+
+<h2>Historial</h2>
+<div class="panel">
+  <ol class="historial">
+  {% for e in eventos %}
+    <li><b>{{ e.get_estado_display }}</b> · {{ e.fecha|date:"d-m-Y H:i" }}{% if e.nota %}<br>{{ e.nota }}{% endif %}</li>
+  {% endfor %}
+  </ol>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}{{ dato.nombre }}{% endblock %}
+{% block contenido %}
+<a class="volver" href="{% url 'privacidad:inventario' %}">← Inventario</a>
+<h1>{{ dato.nombre }}</h1>
+<p class="bajada">{{ dato.get_titular_display }} ·
+  {% if dato.es_sensible %}<span class="etiqueta sensible">Sensible</span>{% endif %}
+  <span class="etiqueta {{ dato.nivel_acceso }}">Acceso {{ dato.get_nivel_acceso_display|lower }}</span>
+</p>
+
+<div class="panel">
+  <dl>
+    <dt>Para qué se usa</dt><dd>{{ dato.finalidad|linebreaksbr }}</dd>
+    <dt>Base de licitud</dt><dd>{{ dato.get_base_licitud_display }}</dd>
+    <dt>En qué sistema está</dt><dd>{{ dato.sistema.nombre }} ({{ dato.sistema.get_tipo_display|lower }}) · área responsable: {{ dato.sistema.area_responsable }}{% if dato.sistema.ubicacion %} · {{ dato.sistema.ubicacion }}{% endif %}</dd>
+    <dt>Quién lo ve</dt><dd>{% for r in dato.roles_con_acceso.all %}<span class="etiqueta">{{ r }}</span>{% empty %}<em>Sin definir</em>{% endfor %}</dd>
+    <dt>Plazo de conservación</dt><dd>{{ dato.plazo_conservacion|default:"Sin definir" }}</dd>
+    <dt>Procesamiento con IA</dt><dd>{% if dato.permite_ia %}Permitido{% else %}No permitido{% endif %}</dd>
+    {% if dato.observaciones %}<dt>Observaciones</dt><dd>{{ dato.observaciones|linebreaksbr }}</dd>{% endif %}
+    <dt>Última actualización</dt><dd>{{ dato.actualizado|date:"d-m-Y H:i" }}</dd>
+  </dl>
+</div>
+
+<h2>Solicitudes que involucran este dato</h2>
+<table>
+  <thead><tr><th>Folio</th><th>Derecho</th><th>Estado</th><th>Plazo</th></tr></thead>
+  <tbody>
+  {% for s in solicitudes %}
+    <tr><td><a href="{{ s.get_absolute_url }}">{{ s.folio }}</a></td><td>{{ s.get_derecho_display }}</td><td>{{ s.get_estado_display }}</td><td>{{ s.fecha_limite|date:"d-m-Y" }}</td></tr>
+  {% empty %}
+    <tr><td colspan="4">Ninguna.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
