@@ -9,6 +9,7 @@
   <div class="tarjeta"><b>{{ resumen.sensibles }}</b><span>datos sensibles</span></div>
   <div class="tarjeta"><b>{{ resumen.reservados }}</b><span>casos reservados</span></div>
 </div>
+{% if resumen.ocultos %}<p class="aviso">Hay {{ resumen.ocultos }} dato{{ resumen.ocultos|pluralize }} sensible{{ resumen.ocultos|pluralize }} o reservado{{ resumen.ocultos|pluralize }} que tu rol no puede ver.</p>{% endif %}
 
 <form class="filtros" method="get">
   <label>De quién<br><select name="titular"><option value="">Todos</option>

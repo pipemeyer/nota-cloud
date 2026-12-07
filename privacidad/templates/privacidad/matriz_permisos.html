@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Permisos por rol{% endblock %}
+{% block contenido %}
+<h1>Permisos por rol</h1>
+<p class="bajada">Qué puede hacer cada grupo en el módulo de privacidad. Los grupos y sus permisos se ajustan en el administrador, en «Grupos».</p>
+
+<table>
+  <thead><tr><th>Capacidad</th>{% for g in grupos %}<th>{{ g.name }}<br><small>{{ g.personas }} persona{{ g.personas|pluralize }}</small></th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for etiqueta, celdas in filas %}
+    <tr><td>{{ etiqueta }}</td>{% for si in celdas %}<td>{% if si %}<span class="etiqueta en_plazo">Sí</span>{% else %}<span class="gris">—</span>{% endif %}</td>{% endfor %}</tr>
+  {% empty %}
+    <tr><td>No hay capacidades definidas.</td></tr>
+  {% endfor %}
+  {% if not grupos %}<tr><td>No hay grupos con permisos de privacidad. Ejecuta <code>python manage.py crear_roles</code>.</td></tr>{% endif %}
+  </tbody>
+</table>
+
+<h2>Roles</h2>
+<div class="panel">
+  <dl>
+  {% for g in grupos %}<dt>{{ g.name }}</dt><dd>{{ g.descripcion }}</dd>{% endfor %}
+  </dl>
+</div>
+
+<h2>Datos sensibles y casos reservados</h2>
+<div class="panel">
+  <p>Un dato sensible o reservado solo lo ve quien tiene el permiso «ver todos los datos sensibles y casos reservados», o quien ejerce alguno de los roles listados en «quién lo ve» de ese dato. Las personas que ejercen cada rol del inventario se asignan en el administrador, en «Roles».</p>
+  <p>Para cambiar el estado de una solicitud hay que poder ver todos los datos que involucra.</p>
+</div>
+{% endblock %}

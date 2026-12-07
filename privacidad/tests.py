@@ -1,13 +1,14 @@
 from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from . import plazos
-from .models import DatoPersonal, EventoSolicitud, Feriado, Sistema, Solicitud
+from . import permisos, plazos
+from .models import DatoPersonal, EventoSolicitud, Feriado, Rol, Sistema, Solicitud
 
 
 class PlazosTests(TestCase):
@@ -96,18 +97,83 @@ class DatoPersonalTests(TestCase):
         self.assertFalse(dato.permite_ia)
 
 
-class PantallasTests(TestCase):
+def usuario_en(grupo, nombre, roles_inventario=()):
+    usuario = get_user_model().objects.create_user(nombre, password="clave-de-prueba-123")
+    usuario.groups.add(Group.objects.get(name=grupo))
+    usuario.roles_privacidad.set(Rol.objects.filter(nombre__in=roles_inventario))
+    return usuario
+
+
+class PermisosBase(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("cargar_datos_ficticios", stdout=open("/dev/null", "w"))
-        cls.usuario = get_user_model().objects.create_user("revisor", password="clave-de-prueba-123")
+        cls.encargado = usuario_en("Encargado de datos", "encargado")
+        # Ejerce «Personas»: ve licencias médicas (reservado, rol Personas)
+        # pero no exámenes preocupacionales ni certificado de antecedentes.
+        cls.revisor = usuario_en("Revisor de solicitudes", "revisor", ["Personas"])
+        cls.consulta = usuario_en("Consulta", "consulta")
+        cls.sin_grupo = get_user_model().objects.create_user("sin-grupo", password="clave-de-prueba-123")
+        cls.licencias = DatoPersonal.objects.get(nombre="Licencias médicas")
+        cls.examenes = DatoPersonal.objects.get(nombre="Exámenes preocupacionales")
+        cls.comun = DatoPersonal.objects.get(nombre="Nombre y RUT")
+
+
+class RolesPorDefectoTests(PermisosBase):
+    def test_grupos_creados_con_permisos(self):
+        self.assertTrue(self.encargado.has_perm(permisos.VER_RESTRINGIDOS))
+        self.assertTrue(self.encargado.has_perm(permisos.GESTIONAR_SOLICITUDES))
+        self.assertTrue(self.revisor.has_perm(permisos.GESTIONAR_SOLICITUDES))
+        self.assertFalse(self.revisor.has_perm(permisos.VER_RESTRINGIDOS))
+        self.assertFalse(self.revisor.has_perm("privacidad.change_datopersonal"))
+        self.assertTrue(self.consulta.has_perm(permisos.VER_SOLICITUDES))
+        self.assertFalse(self.consulta.has_perm(permisos.GESTIONAR_SOLICITUDES))
+
+    def test_crear_roles_respeta_ajustes_salvo_restablecer(self):
+        grupo = Group.objects.get(name="Consulta")
+        grupo.permissions.clear()
+        call_command("crear_roles", stdout=open("/dev/null", "w"))
+        self.assertFalse(grupo.permissions.exists())
+        call_command("crear_roles", "--restablecer", stdout=open("/dev/null", "w"))
+        self.assertTrue(grupo.permissions.filter(codename="view_solicitud").exists())
+
+
+class VisibilidadTests(PermisosBase):
+    def test_encargado_ve_todo(self):
+        self.assertEqual(permisos.datos_visibles(self.encargado).count(), DatoPersonal.objects.count())
+
+    def test_restringidos_solo_por_rol(self):
+        visibles = set(permisos.datos_visibles(self.revisor))
+        self.assertIn(self.comun, visibles)
+        self.assertIn(self.licencias, visibles)
+        self.assertNotIn(self.examenes, visibles)
+        self.assertFalse(any(d.es_restringido for d in permisos.datos_visibles(self.consulta)))
+
+    def test_sin_permiso_no_ve_nada(self):
+        self.assertFalse(permisos.datos_visibles(self.sin_grupo).exists())
+
+    def test_dato_sensible_comun_tambien_restringido(self):
+        dato = DatoPersonal.objects.get(nombre="Certificado de antecedentes")
+        self.assertTrue(dato.es_restringido)
+        self.assertFalse(permisos.puede_ver_dato(self.revisor, dato))
+
+
+class PantallasTests(PermisosBase):
+    def get(self, usuario, url):
+        self.client.force_login(usuario)
+        return self.client.get(url)
 
     def test_requiere_sesion(self):
         respuesta = self.client.get(reverse("privacidad:inventario"))
         self.assertEqual(respuesta.status_code, 302)
 
+    def test_sin_grupo_recibe_403(self):
+        for url in [reverse("privacidad:inventario"), reverse("privacidad:solicitudes"),
+                    Solicitud.objects.first().get_absolute_url(), self.comun.get_absolute_url()]:
+            with self.subTest(url=url):
+                self.assertEqual(self.get(self.sin_grupo, url).status_code, 403)
+
     def test_listados_y_detalles(self):
-        self.client.force_login(self.usuario)
         dato = DatoPersonal.objects.first()
         solicitud = Solicitud.objects.first()
         for url in [
@@ -117,14 +183,77 @@ class PantallasTests(TestCase):
             reverse("privacidad:solicitudes"),
             reverse("privacidad:solicitudes") + "?estado=todas",
             solicitud.get_absolute_url(),
+            reverse("privacidad:matriz_permisos"),
         ]:
             with self.subTest(url=url):
-                self.assertEqual(self.client.get(url).status_code, 200)
+                self.assertEqual(self.get(self.encargado, url).status_code, 200)
+
+    def test_inventario_oculta_restringidos(self):
+        respuesta = self.get(self.consulta, reverse("privacidad:inventario"))
+        self.assertNotContains(respuesta, "Licencias médicas")
+        self.assertContains(respuesta, "Nombre y RUT")
+        self.assertContains(respuesta, "que tu rol no puede ver")
+        respuesta = self.get(self.revisor, reverse("privacidad:inventario"))
+        self.assertContains(respuesta, "Licencias médicas")
+        self.assertNotContains(respuesta, "Exámenes preocupacionales")
+
+    def test_detalle_restringido_responde_404(self):
+        self.assertEqual(self.get(self.revisor, self.examenes.get_absolute_url()).status_code, 404)
+        self.assertEqual(self.get(self.revisor, self.licencias.get_absolute_url()).status_code, 200)
+        self.assertEqual(self.get(self.encargado, self.examenes.get_absolute_url()).status_code, 200)
 
     def test_cambio_de_estado_desde_detalle(self):
-        self.client.force_login(self.usuario)
-        s = Solicitud.objects.filter(estado=Solicitud.Estado.RECIBIDA).exclude(derecho=Solicitud.Derecho.BLOQUEO).first()
+        self.client.force_login(self.revisor)
+        s = (Solicitud.objects.filter(estado=Solicitud.Estado.RECIBIDA)
+             .exclude(derecho=Solicitud.Derecho.BLOQUEO).first())
+        self.assertTrue(permisos.puede_gestionar(self.revisor, s))
         respuesta = self.client.post(s.get_absolute_url(), {"estado": "en_revision", "nota": "Revisando"})
         self.assertRedirects(respuesta, s.get_absolute_url())
         s.refresh_from_db()
         self.assertEqual(s.estado, Solicitud.Estado.EN_REVISION)
+
+    def test_consulta_no_puede_cambiar_estado(self):
+        s = Solicitud.objects.filter(estado=Solicitud.Estado.RECIBIDA).first()
+        respuesta = self.get(self.consulta, s.get_absolute_url())
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(respuesta, "Cambiar estado")
+        respuesta = self.client.post(s.get_absolute_url(), {"estado": "en_revision"})
+        self.assertEqual(respuesta.status_code, 403)
+        s.refresh_from_db()
+        self.assertEqual(s.estado, Solicitud.Estado.RECIBIDA)
+
+    def test_revisor_no_gestiona_si_no_ve_un_dato_involucrado(self):
+        s = Solicitud.objects.create(
+            derecho=Solicitud.Derecho.ACCESO, titular_nombre="Titular Ficticio",
+            titular_contacto="t@ejemplo.invalid", canal=Solicitud.Canal.CORREO, detalle="Prueba",
+        )
+        s.datos.set([self.comun, self.examenes])
+        self.assertFalse(permisos.puede_gestionar(self.revisor, s))
+        self.assertTrue(permisos.puede_gestionar(self.encargado, s))
+        respuesta = self.get(self.revisor, s.get_absolute_url())
+        self.assertNotContains(respuesta, "Exámenes preocupacionales")
+        self.assertContains(respuesta, "que tu rol no puede ver")
+        self.assertEqual(self.client.post(s.get_absolute_url(), {"estado": "en_revision"}).status_code, 403)
+
+    def test_menu_segun_permisos(self):
+        respuesta = self.get(self.sin_grupo, reverse("privacidad:matriz_permisos"))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(respuesta, "Inventario de datos</a>")
+
+    def test_admin_oculta_restringidos(self):
+        staff = usuario_en("Revisor de solicitudes", "staff-revisor")
+        staff.is_staff = True
+        staff.save()
+        respuesta = self.get(staff, reverse("admin:privacidad_datopersonal_changelist"))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(respuesta, "Licencias médicas")
+        self.assertContains(respuesta, "Nombre y RUT")
+
+
+class UsuariosDemoTests(TestCase):
+    def test_crea_cuentas_por_grupo(self):
+        call_command("cargar_datos_ficticios", "--usuarios-demo", stdout=open("/dev/null", "w"))
+        revisor = get_user_model().objects.get(username="demo.revisor")
+        self.assertTrue(revisor.groups.filter(name="Revisor de solicitudes").exists())
+        self.assertTrue(revisor.roles_privacidad.filter(nombre="Personas").exists())
+        self.assertTrue(get_user_model().objects.get(username="demo.encargado").is_staff)

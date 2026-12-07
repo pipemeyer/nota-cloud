@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from . import permisos
 from .models import DatoPersonal, EventoSolicitud, Feriado, Rol, Sistema, Solicitud
 
 
@@ -11,7 +12,12 @@ class SistemaAdmin(admin.ModelAdmin):
 
 @admin.register(Rol)
 class RolAdmin(admin.ModelAdmin):
-    list_display = ["nombre"]
+    list_display = ["nombre", "personas"]
+    filter_horizontal = ["usuarios"]
+
+    @admin.display(description="personas que lo ejercen")
+    def personas(self, obj):
+        return obj.usuarios.count()
 
 
 @admin.register(DatoPersonal)
@@ -20,6 +26,9 @@ class DatoPersonalAdmin(admin.ModelAdmin):
     list_filter = ["titular", "sistema", "es_sensible", "nivel_acceso"]
     search_fields = ["nombre", "finalidad"]
     filter_horizontal = ["roles_con_acceso"]
+
+    def get_queryset(self, request):
+        return permisos.filtrar_restringidos(request.user, super().get_queryset(request))
 
 
 class EventoInline(admin.TabularInline):

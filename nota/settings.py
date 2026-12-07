@@ -113,7 +113,10 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-LOGIN_URL = "admin:login"
+# Login propio: el del admin solo acepta cuentas con acceso al admin (is_staff).
+LOGIN_URL = "ingresar"
+LOGIN_REDIRECT_URL = "inicio"
+LOGOUT_REDIRECT_URL = "ingresar"
 
 # Marca por instalación: se configura con variables NOTA_BRAND_* y NOTA_INSTALLATION.
 BRAND = {

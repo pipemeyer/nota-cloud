@@ -56,3 +56,18 @@ class MarcaTests(TestCase):
         request = RequestFactory().get("/")
         html = Template("{{ brand.name }}").render(RequestContext(request))
         self.assertEqual(html, "Marca Prueba")
+
+
+class IngresoTests(TestCase):
+    def test_usuario_sin_admin_puede_ingresar(self):
+        from django.contrib.auth import get_user_model
+
+        get_user_model().objects.create_user("persona", password="clave-de-prueba-123")
+        respuesta = self.client.post("/cuenta/ingresar/", {"username": "persona", "password": "clave-de-prueba-123"})
+        self.assertRedirects(respuesta, "/", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/"), "/privacidad/permisos/")
+        self.assertEqual(self.client.post("/cuenta/salir/").status_code, 302)
+
+    def test_sin_sesion_redirige_al_ingreso(self):
+        respuesta = self.client.get("/privacidad/inventario/")
+        self.assertRedirects(respuesta, "/cuenta/ingresar/?next=/privacidad/inventario/", fetch_redirect_response=False)

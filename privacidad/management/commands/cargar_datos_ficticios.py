@@ -3,15 +3,24 @@
 Ningún nombre, correo ni registro corresponde a personas reales. Los sistemas y
 roles son genéricos: se reemplazan por los reales cuando termine el levantamiento.
 
-Uso:  python manage.py cargar_datos_ficticios [--borrar]
+Además crea los grupos de acceso por defecto (ver permisos.py). Con
+--usuarios-demo crea una cuenta ficticia por grupo, con clave aleatoria que se
+muestra una sola vez, para recorrer el módulo con cada rol.
+
+Uso:  python manage.py cargar_datos_ficticios [--borrar] [--usuarios-demo]
 """
 
+import secrets
 from datetime import date, timedelta
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
+from privacidad.permisos import asegurar_roles
 from privacidad.models import (
     DatoPersonal, EventoSolicitud, Feriado, Rol, Sistema, Solicitud,
 )
@@ -71,6 +80,15 @@ DATOS = [
      "Mientras dure la relación comercial"),
 ]
 
+# Cuentas de revisión: (usuario, grupo, roles del inventario que ejerce, acceso al admin).
+# El revisor ejerce «Personas»: ve las licencias médicas, pero no los exámenes
+# preocupacionales (Prevención de riesgos) ni los antecedentes (Operaciones).
+USUARIOS_DEMO = [
+    ("demo.encargado", "Encargado de datos", ["Encargado de datos"], True),
+    ("demo.revisor", "Revisor de solicitudes", ["Personas"], False),
+    ("demo.consulta", "Consulta", [], False),
+]
+
 FERIADOS_EJEMPLO = [
     (date(2026, 12, 8), "Inmaculada Concepción"),
     (date(2026, 12, 25), "Navidad"),
@@ -83,9 +101,14 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--borrar", action="store_true", help="Borra el inventario y las solicitudes antes de cargar.")
+        parser.add_argument(
+            "--usuarios-demo", action="store_true",
+            help="Crea o actualiza una cuenta ficticia por grupo, con clave aleatoria. Solo para revisión.",
+        )
 
     @transaction.atomic
-    def handle(self, *args, borrar=False, **options):
+    def handle(self, *args, borrar=False, usuarios_demo=False, **options):
+        asegurar_roles()
         if borrar:
             EventoSolicitud.objects.all().delete()
             Solicitud.objects.all().delete()
@@ -94,6 +117,8 @@ class Command(BaseCommand):
             Rol.objects.all().delete()
         elif Solicitud.objects.exists() or DatoPersonal.objects.exists():
             self.stderr.write("Ya hay datos. Usa --borrar para reemplazarlos.")
+            if usuarios_demo:
+                self._crear_usuarios_demo({r.nombre: r for r in Rol.objects.all()})
             return
 
         for fecha, nombre in FERIADOS_EJEMPLO:
@@ -153,3 +178,18 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f"Cargados {len(sistemas)} sistemas, {len(roles)} roles, {len(datos)} datos y {len(casos)} solicitudes ficticias."
         ))
+        if usuarios_demo:
+            self._crear_usuarios_demo(roles)
+
+    def _crear_usuarios_demo(self, roles):
+        User = get_user_model()
+        for usuario, grupo, roles_inventario, es_staff in USUARIOS_DEMO:
+            clave = secrets.token_urlsafe(12)
+            cuenta, _ = User.objects.get_or_create(username=usuario)
+            cuenta.set_password(clave)
+            cuenta.is_staff = es_staff
+            cuenta.save()
+            cuenta.groups.set([Group.objects.get(name=grupo)])
+            cuenta.roles_privacidad.set([roles[r] for r in roles_inventario if r in roles])
+            self.stdout.write(f"  {usuario} ({grupo}) · clave: {clave}")
+        self.stdout.write("Guarda estas claves: no se vuelven a mostrar.")

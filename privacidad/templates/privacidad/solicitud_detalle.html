@@ -30,10 +30,11 @@
     <tr><td><a href="{{ d.get_absolute_url }}">{{ d.nombre }}</a></td><td>{{ d.sistema }}</td>
       <td>{% if d.es_sensible %}<span class="etiqueta sensible">Sensible</span>{% endif %}{% if d.nivel_acceso != "comun" %}<span class="etiqueta {{ d.nivel_acceso }}">{{ d.get_nivel_acceso_display }}</span>{% endif %}</td></tr>
   {% empty %}
-    <tr><td colspan="3">Sin datos asociados.</td></tr>
+    <tr><td colspan="3">{% if datos_ocultos %}Ningún dato visible para tu rol.{% else %}Sin datos asociados.{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>
+{% if datos_ocultos %}<p class="aviso">Esta solicitud involucra {{ datos_ocultos }} dato{{ datos_ocultos|pluralize }} sensible{{ datos_ocultos|pluralize }} o reservado{{ datos_ocultos|pluralize }} que tu rol no puede ver{% if perms.privacidad.gestionar_solicitud %}, por eso no puedes cambiar su estado{% endif %}.</p>{% endif %}
 
 {% if form %}
 <h2>Cambiar estado</h2>
