@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nota Cloud: prototipo de flujos (validación)</title>
+<style>
+:root{--bg:#f7f7f5;--card:#ffffff;--text:#1d1d1b;--muted:#6b6a64;--line:#e2e1dc;--accent:#185FA5;--ok:#3B6D11}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1a;--card:#262624;--text:#eeede8;--muted:#a3a29b;--line:#3a3a37;--accent:#85B7EB;--ok:#97C459}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.5}
+header{padding:14px 20px;border-bottom:0.5px solid var(--line);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+h1{font-size:18px;font-weight:500;margin:0}
+h2{font-size:15px;font-weight:500;margin:0}
+main{max-width:860px;margin:0 auto;padding:20px}
+.tabs{display:flex;gap:6px}
+.card{background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.card.active{border-color:var(--accent)}
+.card.pending{opacity:.5}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.badge{font-size:12px;padding:2px 9px;border-radius:999px;border:0.5px solid var(--line);color:var(--muted)}
+.badge.ok{color:var(--ok);border-color:var(--ok)}
+.badge.now{color:var(--accent);border-color:var(--accent)}
+button{font:inherit;padding:6px 14px;border-radius:8px;border:0.5px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;margin-top:6px;margin-right:6px}
+button.primary{background:var(--accent);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+button.quiet{border-color:var(--line);color:var(--muted)}
+input,select,textarea{font:inherit;padding:6px 8px;border:0.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);width:100%}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 12px}
+.note{font-size:13px;color:var(--muted);margin:4px 0}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;padding:4px 0}
+.check input{width:auto}
+ul.list{margin:6px 0 0;padding-left:18px;font-size:14px}
+.sample{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Nota Cloud · prototipo de flujos</h1>
+  <div class="tabs">
+    <button id="t-laboral" onclick="setFlow('laboral')">Contratación</button>
+    <button id="t-compras" onclick="setFlow('compras')">Compras</button>
+    <button class="quiet" onclick="reset()">Reiniciar</button>
+  </div>
+</header>
+<main>
+  <p class="sample">Prototipo sin conexión a datos reales. Los nombres y montos son de ejemplo. Sirve para validar el orden de los pasos y las aprobaciones.</p>
+  <div id="steps"></div>
+  <section class="card">
+    <div class="head"><h2>Notas de validación</h2><span class="note" id="flowName"></span></div>
+    <textarea id="nota" rows="3" placeholder="Qué validamos, qué cambiaría, qué falta"></textarea>
+    <button class="primary" onclick="agregarNota()">Agregar nota</button>
+    <ul class="list" id="notas"></ul>
+  </section>
+</main>
+<script>
+var KEY = "nota-proto-v1";
+var BLANK = {
+  laboral: {solicitud:null, aprob:{academica:false, financiera:false}, seleccion:null,
+            docs:[false,false,false,false,false], ficha:false, validada:false, firmado:false},
+  compras: {solicitud:null, ofertas:[], elegida:null, autorizada:false, oc:false, recepcion:false, factura:false}
+};
+var DOCS = ["Certificado de título", "Licencia de enseñanza media", "Certificado de inhabilidades", "Certificado de antecedentes", "Ficha firmada"];
+var S = {flow:"laboral", data:JSON.parse(JSON.stringify(BLANK)), notas:[]};
+
+function load(){ try{ var v = JSON.parse(localStorage.getItem(KEY)); if(v && v.data) S = v; }catch(e){} }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function val(id){ var el = document.getElementById(id); return el ? el.value : ""; }
+function D(){ return S.data[S.flow]; }
+
+var FLOWS = {
+  laboral: [
+    {t:"Solicitud del director", ok:function(d){return !!d.solicitud;}, html:function(d,x){
+      if(d.solicitud) return '<p class="note">Enviada: '+esc(d.solicitud.cargo)+', '+esc(d.solicitud.horas)+' horas semanales, inicio '+esc(d.solicitud.inicio)+', costo estimado $'+esc(d.solicitud.costo)+'.</p>';
+      return '<div class="grid">'+
+        '<label>Cargo<select id="cargo" '+x+'><option>Docente de Matemática</option><option>Asistente de aula</option></select></label>'+
+        '<label>Horas semanales<input id="horas" type="number" value="30" '+x+'></label>'+
+        '<label>Inicio<input id="inicio" type="date" value="2026-12-15" '+x+'></label>'+
+        '<label>Costo mensual estimado (CLP)<input id="costo" type="number" value="1350000" '+x+'></label></div>'+
+        '<button class="primary" '+x+' onclick="enviarSolicitud()">Enviar solicitud</button>';
+    }},
+    {t:"Autorizaciones", ok:function(d){return d.aprob.academica && d.aprob.financiera;}, html:function(d,x){
+      return '<p class="note">Ambas autorizaciones sobre la misma solicitud habilitan el reclutamiento.</p>'+
+        '<div class="check">Académica: '+(d.aprob.academica?'<span class="badge ok">Aprobada</span>':'<span class="badge">Pendiente</span>')+' <button '+x+' '+(d.aprob.academica?'disabled':'')+' onclick="aprobar(\'academica\')">Aprobar</button></div>'+
+        '<div class="check">Financiera: '+(d.aprob.financiera?'<span class="badge ok">Aprobada</span>':'<span class="badge">Pendiente</span>')+' <button '+x+' '+(d.aprob.financiera?'disabled':'')+' onclick="aprobar(\'financiera\')">Aprobar</button></div>';
+    }},
+    {t:"Persona seleccionada", ok:function(d){return !!d.seleccion;}, html:function(d,x){
+      if(d.seleccion) return '<p class="note">Invitación enviada a: '+esc(d.seleccion)+'.</p>';
+      return '<p class="note">El colegio recluta fuera de la plataforma. Aquí se registra solo la persona elegida.</p>'+
+        '<label>Nombre de la persona<input id="seleccion" value="Persona de ejemplo" '+x+'></label>'+
+        '<button class="primary" '+x+' onclick="enviarSeleccion()">Guardar y enviar invitación</button>';
+    }},
+    {t:"Ficha y documentos", ok:function(d){return d.ficha;}, html:function(d,x){
+      var todos = d.docs.every(function(v){return v;});
+      var lista = DOCS.map(function(nombre,i){
+        return '<label class="check"><input type="checkbox" '+(d.docs[i]?'checked':'')+' '+x+' onchange="toggleDoc('+i+')"> '+nombre+'</label>';
+      }).join("");
+      return '<p class="note">La persona completa su ficha y adjunta los cinco documentos.</p>'+lista+
+        '<button class="primary" '+x+' '+(todos?'':'disabled')+' onclick="enviarFicha()">Enviar ficha</button>';
+    }},
+    {t:"Validación del abogado", ok:function(d){return d.validada;}, html:function(d,x){
+      return '<p class="note">El abogado valida la ficha antes de generar el contrato.</p>'+
+        '<button class="primary" '+x+' onclick="validar()">Validar ficha</button>';
+    }},
+    {t:"Contrato firmado", ok:function(d){return d.firmado;}, html:function(d,x){
+      return '<p class="note">Se genera desde el modelo de contrato docente y se carga el archivo firmado.</p>'+
+        '<button class="primary" '+x+' onclick="firmar()">Marcar contrato firmado</button>';
+    }}
+  ],
+  compras: [
+    {t:"Solicitud de compra", ok:function(d){return !!d.solicitud;}, html:function(d,x){
+      if(d.solicitud) return '<p class="note">'+esc(d.solicitud.desc)+' · $'+esc(d.solicitud.monto)+'</p>';
+      return '<div class="grid">'+
+        '<label>Qué se compra<input id="desc" value="20 resmas de papel carta" '+x+'></label>'+
+        '<label>Monto estimado (CLP)<input id="monto" type="number" value="107100" '+x+'></label></div>'+
+        '<button class="primary" '+x+' onclick="enviarCompra()">Enviar solicitud</button>';
+    }},
+    {t:"Cotizaciones", ok:function(d){return d.elegida!==null;}, html:function(d,x){
+      var filas = d.ofertas.map(function(o,i){
+        return '<div class="check">'+esc(o.prov)+' · $'+esc(o.total)+' '+(d.elegida===i?'<span class="badge ok">Elegida</span>':'<button '+x+' onclick="elegir('+i+')">Elegir</button>')+'</div>';
+      }).join("") || '<p class="note">Aún no hay ofertas.</p>';
+      return filas+'<div class="grid" style="margin-top:8px">'+
+        '<label>Proveedor<input id="prov" value="Proveedor ejemplo" '+x+'></label>'+
+        '<label>Total (CLP)<input id="total" type="number" value="107100" '+x+'></label></div>'+
+        '<button '+x+' onclick="agregarOferta()">Agregar oferta</button>';
+    }},
+    {t:"Autorización del Directorio", ok:function(d){return d.autorizada;}, html:function(d,x){
+      return '<p class="note">El director presenta la propuesta fundada y el Directorio autoriza.</p>'+
+        '<button class="primary" '+x+' onclick="autorizar()">Autorizar compra</button>';
+    }},
+    {t:"Orden de compra", ok:function(d){return d.oc;}, html:function(d,x){
+      return '<p class="note">La orden se genera con la versión autorizada.</p>'+
+        '<button class="primary" '+x+' onclick="emitirOC()">Emitir orden</button>';
+    }},
+    {t:"Recepción conforme", ok:function(d){return d.recepcion;}, html:function(d,x){
+      return '<p class="note">Se registra la entrega contra la orden y el director aprueba el informe.</p>'+
+        '<button class="primary" '+x+' onclick="recepcion()">Registrar recepción conforme</button>';
+    }},
+    {t:"Factura y pago", ok:function(d){return d.factura;}, html:function(d,x){
+      return '<p class="note">La factura se valida contra la orden y la recepción antes del pago.</p>'+
+        '<button class="primary" '+x+' onclick="factura()">Registrar factura</button>';
+    }}
+  ]
+};
+
+function render(){
+  var d = D();
+  var defs = FLOWS[S.flow];
+  var oks = defs.map(function(s){ return !!s.ok(d); });
+  var cur = oks.indexOf(false); if(cur<0) cur = defs.length;
+  document.getElementById("steps").innerHTML = defs.map(function(s,i){
+    var x = i > cur ? "disabled" : "";
+    var cls = "card" + (oks[i] ? "" : (i===cur ? " active" : " pending"));
+    var badge = oks[i] ? '<span class="badge ok">Completado</span>' : (i===cur ? '<span class="badge now">En curso</span>' : '<span class="badge">Pendiente</span>');
+    return '<section class="'+cls+'"><div class="head"><h2>'+(i+1)+'. '+esc(s.t)+'</h2>'+badge+'</div>'+s.html(d,x)+'</section>';
+  }).join("");
+  document.getElementById("t-laboral").className = S.flow==="laboral" ? "primary" : "";
+  document.getElementById("t-compras").className = S.flow==="compras" ? "primary" : "";
+  document.getElementById("flowName").textContent = S.flow==="laboral" ? "Flujo: Contratación" : "Flujo: Compras";
+  var lista = S.notas.map(function(n,i){
+    return '<li>['+esc(n.flow)+'] '+esc(n.text)+' <button class="quiet" onclick="borrarNota('+i+')">Quitar</button></li>';
+  }).join("");
+  document.getElementById("notas").innerHTML = lista || '<li class="note">Sin notas todavía.</li>';
+}
+
+function mutate(fn){ fn(D()); save(); render(); }
+function setFlow(f){ S.flow = f; save(); render(); }
+function reset(){ S.data[S.flow] = JSON.parse(JSON.stringify(BLANK[S.flow])); save(); render(); }
+
+function enviarSolicitud(){ mutate(function(d){ d.solicitud = {cargo: val("cargo"), horas: val("horas"), inicio: val("inicio"), costo: val("costo")}; }); }
+function aprobar(k){ mutate(function(d){ d.aprob[k] = true; }); }
+function enviarSeleccion(){ mutate(function(d){ d.seleccion = val("seleccion") || "Persona de ejemplo"; }); }
+function toggleDoc(i){ mutate(function(d){ d.docs[i] = !d.docs[i]; }); }
+function enviarFicha(){ mutate(function(d){ if(d.docs.every(function(v){return v;})) d.ficha = true; }); }
+function validar(){ mutate(function(d){ d.validada = true; }); }
+function firmar(){ mutate(function(d){ d.firmado = true; }); }
+
+function enviarCompra(){ mutate(function(d){ d.solicitud = {desc: val("desc"), monto: val("monto")}; }); }
+function agregarOferta(){ mutate(function(d){ d.ofertas.push({prov: val("prov") || "Proveedor", total: val("total") || "0"}); }); }
+function elegir(i){ mutate(function(d){ d.elegida = i; }); }
+function autorizar(){ mutate(function(d){ d.autorizada = true; }); }
+function emitirOC(){ mutate(function(d){ d.oc = true; }); }
+function recepcion(){ mutate(function(d){ d.recepcion = true; }); }
+function factura(){ mutate(function(d){ d.factura = true; }); }
+
+function agregarNota(){
+  var t = document.getElementById("nota").value.trim();
+  if(!t) return;
+  S.notas.push({flow: S.flow, text: t});
+  document.getElementById("nota").value = "";
+  save(); render();
+}
+function borrarNota(i){ S.notas.splice(i,1); save(); render(); }
+
+load();
+render();
+</script>
+</body>
+</html>
