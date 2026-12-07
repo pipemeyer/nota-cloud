@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}Inventario de datos{% endblock %}
+{% block contenido %}
+<h1>Inventario de datos personales</h1>
+<p class="bajada">Qué dato se trata, para qué, en qué sistema está y quién lo ve.</p>
+
+<div class="tarjetas">
+  <div class="tarjeta"><b>{{ resumen.total }}</b><span>datos registrados</span></div>
+  <div class="tarjeta"><b>{{ resumen.sensibles }}</b><span>datos sensibles</span></div>
+  <div class="tarjeta"><b>{{ resumen.reservados }}</b><span>casos reservados</span></div>
+</div>
+
+<form class="filtros" method="get">
+  <label>De quién<br><select name="titular"><option value="">Todos</option>
+    {% for valor, nombre in titulares %}<option value="{{ valor }}" {% if filtros.titular == valor %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+  </select></label>
+  <label>Sistema<br><select name="sistema"><option value="">Todos</option>
+    {% for s in sistemas %}<option value="{{ s.pk }}" {% if filtros.sistema == s.pk|stringformat:"d" %}selected{% endif %}>{{ s.nombre }}</option>{% endfor %}
+  </select></label>
+  <label><input type="checkbox" name="sensible" value="1" {% if filtros.sensible == "1" %}checked{% endif %}> Solo sensibles</label>
+  <label>Buscar<br><input type="search" name="q" value="{{ filtros.q }}" placeholder="dato o finalidad"></label>
+  <button type="submit">Filtrar</button>
+</form>
+
+<table>
+  <thead><tr><th>Qué dato</th><th>De quién</th><th>Para qué</th><th>En qué sistema</th><th>Quién lo ve</th><th>Clasificación</th></tr></thead>
+  <tbody>
+  {% for d in datos %}
+    <tr>
+      <td><a href="{{ d.get_absolute_url }}">{{ d.nombre }}</a></td>
+      <td>{{ d.get_titular_display }}</td>
+      <td>{{ d.finalidad|truncatewords:14 }}</td>
+      <td>{{ d.sistema }}</td>
+      <td>{% for r in d.roles_con_acceso.all %}<span class="etiqueta">{{ r }}</span>{% empty %}<em>Sin definir</em>{% endfor %}</td>
+      <td>
+        {% if d.es_sensible %}<span class="etiqueta sensible">Sensible</span>{% endif %}
+        {% if d.nivel_acceso != "comun" %}<span class="etiqueta {{ d.nivel_acceso }}">{{ d.get_nivel_acceso_display }}</span>{% endif %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6">No hay datos que coincidan con el filtro.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

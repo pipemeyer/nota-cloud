@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "core",
+    "privacidad",
 ]
 
 MIDDLEWARE = [
@@ -111,6 +112,8 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+LOGIN_URL = "admin:login"
 
 # Marca por instalación: se configura con variables NOTA_BRAND_* y NOTA_INSTALLATION.
 BRAND = {

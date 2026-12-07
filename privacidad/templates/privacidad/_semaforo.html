@@ -1,0 +1,7 @@
+{% with estado=s.semaforo dias=s.dias_restantes atraso=s.dias_atraso %}
+{% if estado == "vencida" %}<span class="etiqueta vencida">Vencida hace {{ atraso }} día{{ atraso|pluralize }}</span>
+{% elif estado == "por_vencer" %}<span class="etiqueta por_vencer">{% if dias == 0 %}Vence hoy{% else %}Quedan {{ dias }} día{{ dias|pluralize }}{% endif %}</span>
+{% elif estado == "en_plazo" %}<span class="etiqueta en_plazo">Quedan {{ dias }} día{{ dias|pluralize }}</span>
+{% elif estado == "fuera_de_plazo" %}<span class="etiqueta fuera_de_plazo">Respondida fuera de plazo</span>
+{% else %}<span class="etiqueta a_tiempo">Respondida a tiempo</span>{% endif %}
+{% endwith %}
