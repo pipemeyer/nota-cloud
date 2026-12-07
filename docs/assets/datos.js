@@ -3,6 +3,23 @@ var MODULOS = [
     id:"laboral", nombre:"Plataforma laboral", estado:"Propuesta detallada", clase:"ok",
     resumen:"Contratación, anexos, término laboral, carpeta por persona y fiscalización.",
     roles:"Director, Directorio (Académica y Financiera), abogado, área laboral central y trabajador.",
+    flujo:[
+      {paso:"Solicitud", rol:"Director", nota:"Solicita la contratación."},
+      {paso:"Autorización", rol:"Directorio (Académica y Financiera)", nota:"Autoriza la contratación."},
+      {paso:"Ficha", rol:"Por definir", nota:"Cinco documentos. Revisar datos personales (Ley 21.719)."},
+      {paso:"Validación", rol:"Abogado", nota:"Valida la ficha antes del contrato."},
+      {paso:"Contrato", rol:"Por definir", nota:"Se genera desde modelo."}
+    ],
+    roles_lista:["Director","Directorio (Académica y Financiera)","Abogado","Área laboral central","Trabajador"],
+    matriz:{
+      columnas:["Director","Directorio","Abogado","Área laboral","Trabajador"],
+      filas:[
+        {funcion:"Solicitar contratación", celdas:["Solicita","—","—","—","—"]},
+        {funcion:"Autorizar contratación", celdas:["—","Autoriza","—","—","—"]},
+        {funcion:"Validar ficha", celdas:["—","—","Valida","—","—"]},
+        {funcion:"Ajuste de remuneración en anexos", celdas:["—","Autoriza","—","—","—"]}
+      ]
+    },
     debe:[
       "Contratación: solicitud del director, autorización Académica y Financiera, ficha con cinco documentos, validación del abogado y contrato desde modelo.",
       "Anexos de contrato: ajuste de remuneración con autorización del Directorio.",
@@ -12,7 +29,8 @@ var MODULOS = [
       "Fiscalización: requerimientos de la Dirección del Trabajo y de la Superintendencia de Educación."
     ],
     pendientes:[
-      "Matriz de permisos por rol.",
+      "Matriz de permisos por rol: completar las celdas en «—».",
+      "Quién completa la ficha y quién genera el contrato.",
       "Revisar qué datos personales pide la ficha (Ley 21.719).",
       "Vía ágil para reemplazos.",
       "Convivencia con Buk."

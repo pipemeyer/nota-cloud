@@ -43,13 +43,29 @@ function estructuracion(){
 
 function vistaModulo(m){
   var lista = function(arr){ return '<ul>'+arr.map(function(x){return '<li>'+esc(x)+'</li>';}).join("")+'</ul>'; };
-  return '<span class="badge '+m.clase+'">'+esc(m.estado)+'</span>'+
+  var html = '<span class="badge '+m.clase+'">'+esc(m.estado)+'</span>'+
     '<h1>'+esc(m.nombre)+'</h1>'+
     '<p class="muted">'+esc(m.resumen)+'</p>'+
-    '<h3>Roles</h3><p>'+esc(m.roles)+'</p>'+
-    '<h3>Qué debe tener</h3>'+lista(m.debe)+
+    '<h3>Roles</h3><p>'+esc(m.roles)+'</p>';
+  if(m.flujo){
+    html += '<h3>Flujo de contratación</h3><ol class="flujo">'+m.flujo.map(function(f,i){
+      return '<li><span class="n">'+(i+1)+'</span><strong>'+esc(f.paso)+'</strong>'+
+        '<span class="rol">'+esc(f.rol)+'</span><span class="muted">'+esc(f.nota)+'</span></li>';
+    }).join("")+'</ol>';
+  }
+  if(m.matriz){
+    html += '<h3>Matriz de roles y funciones</h3><div class="tabla"><table><thead><tr><th>Función</th>'+
+      m.matriz.columnas.map(function(c){return '<th>'+esc(c)+'</th>';}).join("")+'</tr></thead><tbody>'+
+      m.matriz.filas.map(function(f){
+        return '<tr><td>'+esc(f.funcion)+'</td>'+f.celdas.map(function(c){
+          return '<td'+(c==="—"?' class="vacio"':'')+'>'+esc(c)+'</td>';
+        }).join("")+'</tr>';
+      }).join("")+'</tbody></table></div><p class="muted">«—» indica que todavía no está definido.</p>';
+  }
+  html += '<h3>Qué debe tener</h3>'+lista(m.debe)+
     '<h3>Pendiente de validar</h3>'+lista(m.pendientes)+
     (m.prototipo ? '<p style="margin-top:16px"><a href="'+B+'prototipo/">Ver flujos en el prototipo</a></p>' : '');
+  return html;
 }
 
 function login(){

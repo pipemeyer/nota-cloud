@@ -34,3 +34,13 @@ label{display:block;font-size:13px;color:var(--muted)}
 .badge.ok{color:var(--ok);border-color:var(--ok)}
 .badge.warn{color:var(--warn);border-color:var(--warn)}
 @media (max-width:700px){.layout{flex-direction:column}.side{width:auto;border-right:0;border-bottom:0.5px solid var(--line)}#contenido{padding:20px}}
+.flujo{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;counter-reset:none}
+.flujo li{background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.flujo .n{width:24px;height:24px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
+.flujo .rol{font-size:12px;color:var(--accent);border:0.5px solid var(--accent);border-radius:999px;padding:1px 8px;align-self:flex-start}
+.tabla{overflow-x:auto;background:var(--card);border:0.5px solid var(--line);border-radius:12px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 12px;text-align:left;border-bottom:0.5px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--muted);font-size:13px}
+td.vacio{color:var(--muted)}
+tr:last-child td{border-bottom:0}
