@@ -3,174 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nota Cloud · maqueta de plataforma</title>
-<style>
-:root{--bg:#f7f7f5;--card:#ffffff;--text:#1d1d1b;--muted:#6b6a64;--line:#e2e1dc;--accent:#185FA5;--ok:#3B6D11;--warn:#854F0B}
-@media (prefers-color-scheme:dark){:root{--bg:#1c1c1a;--card:#262624;--text:#eeede8;--muted:#a3a29b;--line:#3a3a37;--accent:#85B7EB;--ok:#97C459;--warn:#EF9F27}}
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.5}
-h1{font-size:20px;font-weight:500;margin:0}
-h2{font-size:16px;font-weight:500;margin:0 0 6px}
-h3{font-size:14px;font-weight:500;margin:14px 0 4px}
-p{margin:6px 0}
-button{font:inherit;padding:7px 14px;border-radius:8px;border:0.5px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
-button.primary{background:var(--accent);color:#fff}
-button.quiet{border-color:var(--line);color:var(--muted)}
-input{font:inherit;padding:8px 10px;border:0.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);width:100%;margin-bottom:10px}
-label{display:block;font-size:13px;color:var(--muted)}
-.muted{color:var(--muted);font-size:13px}
-.login{max-width:340px;margin:80px auto;background:var(--card);border:0.5px solid var(--line);border-radius:14px;padding:26px}
-.top{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:0.5px solid var(--line);background:var(--card);flex-wrap:wrap;gap:10px}
-main{max-width:900px;margin:0 auto;padding:20px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-.card{background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;text-align:left}
-.card:hover{border-color:var(--accent)}
-.card.wip{opacity:.75}
-.badge{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;border:0.5px solid var(--line);color:var(--muted);margin-bottom:8px}
-.badge.ok{color:var(--ok);border-color:var(--ok)}
-.badge.warn{color:var(--warn);border-color:var(--warn)}
-.banner{background:var(--card);border:0.5px dashed var(--warn);border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px}
-ul{margin:6px 0;padding-left:18px}
-li{margin:3px 0}
-.crumb{font-size:13px;color:var(--muted);margin-bottom:10px;cursor:pointer}
-.crumb:hover{color:var(--accent)}
-</style>
+<title>Nota Cloud · ingreso</title>
+<link rel="stylesheet" href="assets/app.css">
 </head>
-<body>
-<div id="app"></div>
-<script>
-var MODULOS = [
-  {
-    id:"laboral", nombre:"Plataforma laboral", estado:"Propuesta detallada", clase:"ok",
-    resumen:"Contratación, anexos, término laboral, carpeta por persona y fiscalización.",
-    roles:"Director, Directorio (Académica y Financiera), abogado, área laboral central y trabajador.",
-    debe:[
-      "Contratación: solicitud del director, autorización Académica y Financiera, ficha con cinco documentos, validación del abogado y contrato desde modelo.",
-      "Anexos de contrato: ajuste de remuneración con autorización del Directorio.",
-      "Término laboral: propuesta con motivo y antecedentes, finiquito, firma, pago y registro en Mi DT.",
-      "Carpeta laboral por persona: ingreso, contratos, remuneraciones, jornada y término.",
-      "Reportes y cargas hacia Nubox, Numenus, Workera y SIGE.",
-      "Fiscalización: requerimientos de la Dirección del Trabajo y de la Superintendencia de Educación."
-    ],
-    pendientes:[
-      "Matriz de permisos por rol.",
-      "Revisar qué datos personales pide la ficha (Ley 21.719).",
-      "Vía ágil para reemplazos.",
-      "Convivencia con Buk."
-    ],
-    prototipo:"prototipo/"
-  },
-  {
-    id:"compras", nombre:"Módulo de compras", estado:"Propuesta detallada", clase:"ok",
-    resumen:"ERP de compras con contabilidad, pagos y rendición. Reemplaza AV Soft y Laudus.",
-    roles:"Encargado de compras, director, Directorio, contador, nivel central, tesorería y operador SII.",
-    debe:[
-      "Compras: solicitud, cotizaciones, autorización del Directorio y orden de compra.",
-      "Recepción de facturas, con el plazo SII de 8 días corridos.",
-      "Recepción conforme e informes con fotografías.",
-      "Contabilidad: imputación, comprobante, conciliación con el Registro de Compras y Ventas y cierre.",
-      "Pagos y conciliación bancaria.",
-      "Rendición de cuentas y fiscalización."
-    ],
-    pendientes:[
-      "Validar integración con SII y banco.",
-      "Validar tratamiento tributario y normativa de rendición con el contador.",
-      "Confirmar si el motor contable entra en el alcance."
-    ],
-    prototipo:"prototipo/"
-  },
-  {
-    id:"matricula", nombre:"Matrícula y cierre de año", estado:"Propuesta recibida, en revisión", clase:"warn",
-    resumen:"Matrícula y cierre del año escolar.",
-    roles:"Por definir. La propuesta fue enviada el 4 de diciembre a Ricardo Rosales y Miguel Vilches.",
-    debe:["Detalle pendiente: el archivo de la propuesta aún no está revisado."],
-    pendientes:["Revisar la propuesta recibida.", "Confirmar roles de Ricardo Rosales y Miguel Vilches."]
-  },
-  {
-    id:"fiscalizacion", nombre:"Fiscalización", estado:"Propuesta recibida, en revisión", clase:"warn",
-    resumen:"Respuesta y defensa frente a requerimientos de fiscalización.",
-    roles:"Por definir.",
-    debe:["Detalle pendiente: el archivo de la propuesta aún no está revisado."],
-    pendientes:["Revisar la propuesta recibida el 4 de diciembre."]
-  }
-];
-
-var EN_ESTRUCTURACION = [
-  {nombre:"Casos reservados y convivencia", nota:"Ley 21.809. Acceso restringido y la IA queda excluida por defecto."},
-  {nombre:"Repositorio documental", nota:"Núcleo común para todas las áreas."},
-  {nombre:"Reportes y cargas externas", nota:"Formatos para SIGE, Nubox y Workera."}
-];
-
-var S = {vista:"login", modulo:null, usuario:""};
-
-function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
-
-function render(){
-  var app = document.getElementById("app");
-  if(S.vista==="login") app.innerHTML = vistaLogin();
-  else if(S.vista==="dashboard") app.innerHTML = encabezado() + vistaDashboard();
-  else if(S.vista==="modulo") app.innerHTML = encabezado() + vistaModulo(MODULOS.filter(function(m){return m.id===S.modulo;})[0]);
-}
-
-function encabezado(){
-  return '<div class="top"><h1>Nota Cloud</h1><div class="muted">'+esc(S.usuario)+' · <button class="quiet" onclick="salir()">Salir</button></div></div>';
-}
-
-function vistaLogin(){
-  return '<div class="login">'+
-    '<h2>Ingresar</h2>'+
-    '<p class="muted">Maqueta de prueba. Escribe cualquier usuario y clave.</p>'+
-    '<label>Usuario<input id="u" value="demo"></label>'+
-    '<label>Clave<input id="p" type="password" value="demo"></label>'+
-    '<button class="primary" style="width:100%;margin-top:6px" onclick="entrar()">Entrar</button>'+
-    '<p class="muted" style="margin-top:14px">Ningún dato se envía ni se guarda.</p>'+
-  '</div>';
-}
-
-function vistaDashboard(){
-  var tarjetas = MODULOS.map(function(m){
-    return '<div class="card'+(m.clase==="warn"?" wip":"")+'" onclick="abrir(\''+m.id+'\')">'+
-      '<span class="badge '+m.clase+'">'+esc(m.estado)+'</span>'+
-      '<h2>'+esc(m.nombre)+'</h2>'+
-      '<p class="muted">'+esc(m.resumen)+'</p></div>';
-  }).join("");
-  var estructuracion = EN_ESTRUCTURACION.map(function(e){
-    return '<li><strong style="font-weight:500">'+esc(e.nombre)+'</strong>: <span class="muted">'+esc(e.nota)+'</span></li>';
-  }).join("");
-  return '<main>'+
-    '<div class="banner">Aún en estructuración. Esta maqueta muestra lo que tenemos estudiado; los módulos marcados como propuesta no están implementados.</div>'+
-    '<div class="grid">'+tarjetas+'</div>'+
-    '<h3>Por estructurar</h3><ul>'+estructuracion+'</ul>'+
-    '<h3>Prototipo de flujos</h3><p class="muted">Recorrido paso a paso de Contratación y Compras, con notas de validación.</p>'+
-    '<button onclick="location.href=\'prototipo/\'">Abrir prototipo de flujos</button>'+
-  '</main>';
-}
-
-function vistaModulo(m){
-  var lista = function(arr){ return '<ul>'+arr.map(function(x){return '<li>'+esc(x)+'</li>';}).join("")+'</ul>'; };
-  return '<main>'+
-    '<p class="crumb" onclick="ir(\'dashboard\')">← Volver al inicio</p>'+
-    '<span class="badge '+m.clase+'">'+esc(m.estado)+'</span>'+
-    '<h2 style="font-size:20px">'+esc(m.nombre)+'</h2>'+
-    '<p class="muted">'+esc(m.resumen)+'</p>'+
-    '<h3>Roles</h3><p>'+esc(m.roles)+'</p>'+
-    '<h3>Qué debe tener</h3>'+lista(m.debe)+
-    '<h3>Pendiente de validar</h3>'+lista(m.pendientes)+
-    (m.prototipo ? '<p style="margin-top:16px"><button onclick="location.href=\''+m.prototipo+'\'">Ver flujos en el prototipo</button></p>' : '')+
-  '</main>';
-}
-
-function entrar(){
-  var u = document.getElementById("u").value.trim();
-  var p = document.getElementById("p").value;
-  if(!u || !p){ alert("Escribe usuario y clave"); return; }
-  S.usuario = u; S.vista = "dashboard"; render();
-}
-function salir(){ S.vista="login"; S.usuario=""; S.modulo=null; render(); }
-function abrir(id){ S.modulo = id; S.vista = "modulo"; render(); }
-function ir(v){ S.vista = v; render(); }
-
-render();
-</script>
+<body data-pagina="login">
+<div class="login">
+  <h2>Ingresar a Nota Cloud</h2>
+  <p class="muted">Maqueta de prueba. Escribe cualquier usuario y clave.</p>
+  <form id="login-form">
+    <label>Usuario<input name="u" value="demo"></label>
+    <label>Clave<input name="p" type="password" value="demo"></label>
+    <div class="err" id="err"></div>
+    <button class="primary" style="width:100%;margin-top:6px">Entrar</button>
+  </form>
+  <p class="muted" style="margin-top:14px">Ningún dato se envía ni se guarda.</p>
+</div>
+<script src="assets/app.js"></script>
 </body>
 </html>
