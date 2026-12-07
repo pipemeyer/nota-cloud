@@ -11,7 +11,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 def env(name, default=None):
-    value = os.environ.get(name, default)
+    # Una variable vacía (por ejemplo, copiada sin completar desde una plantilla
+    # .env.example) se trata como no definida y usa el valor por defecto.
+    value = os.environ.get(name) or default
     if value is None:
         raise RuntimeError(f"Falta la variable de entorno {name}")
     return value
@@ -63,6 +65,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.context_processors.brand",
             ],
         },
     },
@@ -70,16 +73,27 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "nota.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": env("POSTGRES_DB", "nota"),
-        "USER": env("POSTGRES_USER", "nota"),
-        "PASSWORD": env("POSTGRES_PASSWORD", ""),
-        "HOST": env("POSTGRES_HOST", "localhost"),
-        "PORT": env("POSTGRES_PORT", "5432"),
+# PostgreSQL en toda instalación. Solo en desarrollo (DJANGO_DEBUG=1) y sin
+# POSTGRES_HOST definido se usa SQLite local, para levantar el proyecto sin
+# tener un servidor de base de datos.
+if DEBUG and not os.environ.get("POSTGRES_HOST"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("POSTGRES_DB", "nota"),
+            "USER": env("POSTGRES_USER", "nota"),
+            "PASSWORD": env("POSTGRES_PASSWORD", ""),
+            "HOST": env("POSTGRES_HOST"),
+            "PORT": env("POSTGRES_PORT", "5432"),
+        }
+    }
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

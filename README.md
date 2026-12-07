@@ -36,7 +36,13 @@ python manage.py runserver
 
 Con `DJANGO_DEBUG=1` no hace falta `DJANGO_SECRET_KEY`. En cualquier otro caso es obligatoria.
 
-Para correr contra PostgreSQL, define `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_HOST`.
+Con `DJANGO_DEBUG=1` y sin `POSTGRES_HOST`, el proyecto usa un SQLite local (`db.sqlite3`, ignorado por git) para levantarse sin servidor de base de datos. Para correr contra PostgreSQL, define `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_HOST`. Fuera de DEBUG, `POSTGRES_HOST` es obligatoria.
+
+Las variables vacías (por ejemplo, copiadas sin completar desde una plantilla `.env.example`) usan el valor por defecto.
+
+La marca (`NOTA_BRAND_NAME`, `NOTA_BRAND_COLOR`, `NOTA_BRAND_LOGO_URL`) está disponible en todas las plantillas como `brand` y da nombre al sitio de administración.
+
+Pruebas: `python manage.py test`.
 
 ## Pendientes
 
