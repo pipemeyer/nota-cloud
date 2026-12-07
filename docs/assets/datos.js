@@ -57,11 +57,33 @@ var MODULOS = [
     prototipo:true
   },
   {
-    id:"matricula", nombre:"Matrícula y cierre de año", estado:"Propuesta recibida, en revisión", clase:"warn",
-    resumen:"Matrícula y cierre del año escolar.",
-    roles:"Por definir. La propuesta fue enviada el 4 de diciembre a Ricardo Rosales y Miguel Vilches.",
-    debe:["Detalle pendiente: el archivo de la propuesta aún no está revisado."],
-    pendientes:["Revisar la propuesta recibida.", "Confirmar roles de Ricardo Rosales y Miguel Vilches."],
+    id:"matricula", nombre:"Matrícula y cierre de año", estado:"Propuesta detallada", clase:"ok",
+    resumen:"Admisión y matrícula, becas, aranceles y pagarés, cierre académico y envíos a Mineduc.",
+    roles:"Encargado de admisión y matrícula, apoderado, comisión de becas, administración, recaudación, nivel central, director, profesor jefe, UTP y encargado SIGE.",
+    flujo_titulo:"Procesos y responsables",
+    flujo:[
+      {paso:"Admisión y matrícula", rol:"Encargado de matrícula, apoderado y profesor", nota:"Formulario web propio, nóminas SAE y SIGE, ficha única y formalización."},
+      {paso:"Becas", rol:"Comisión de becas, administración y apoderado", nota:"Convocatoria, postulación, ranking revisable, apelación y resolución."},
+      {paso:"Aranceles y pagarés", rol:"Recaudación, director, nivel central y administración", nota:"Cuenta familiar, regularizaciones y custodia del pagaré."},
+      {paso:"Cierre académico", rol:"Director, profesor jefe y UTP", nota:"Seguimiento, planes de acompañamiento, casos especiales y situación final."},
+      {paso:"Envíos Mineduc", rol:"Encargado SIGE y director", nota:"Archivos para SAE y SIGE, firma de actas y constancias."}
+    ],
+    debe:[
+      "Admisión: formulario web propio con aviso de privacidad, bandeja del encargado e importación de nóminas SAE y SIGE.",
+      "Ficha única del estudiante y expediente con documentos firmados (ficha, PEI, RICE, autorizaciones y pagaré si aplica).",
+      "Becas: convocatoria versionada, postulación con RSH y liquidaciones, ranking revisable, apelación y aplicación al arancel.",
+      "Cuenta familiar: cargos, becas, pagos y recibos; regularizaciones resueltas por el nivel central.",
+      "Pagarés: control de integridad, notaría y ubicación del original.",
+      "Cierre académico: avance por curso, planes de acompañamiento, validación por UTP y decisiones fundadas.",
+      "Salidas para SAE y SIGE (matrícula, situación final) con constancia de cada carga."
+    ],
+    pendientes:[
+      "Confirmar roles de Ricardo Rosales y Miguel Vilches. La versión actualizada (3 de diciembre) se envió el 7 de diciembre a Pilar Mallea.",
+      "Datos sensibles: antecedentes económicos, salud o discapacidad en becas, e informes de acompañamiento. Definir quién los ve.",
+      "Régimen por colegio: qué funciones financieras aplican a colegios pagados y gratuitos.",
+      "Convivencia con Colegium, EduFácil y el sistema de becas externo.",
+      "Confirmar canal de carga a SIGE (planilla o API)."
+    ],
     prototipo:false
   },
   {

@@ -48,7 +48,7 @@ function vistaModulo(m){
     '<p class="muted">'+esc(m.resumen)+'</p>'+
     '<h3>Roles</h3><p>'+esc(m.roles)+'</p>';
   if(m.flujo){
-    html += '<h3>Flujo de contratación</h3><ol class="flujo">'+m.flujo.map(function(f,i){
+    html += '<h3>'+esc(m.flujo_titulo||"Flujo de contratación")+'</h3><ol class="flujo">'+m.flujo.map(function(f,i){
       return '<li><span class="n">'+(i+1)+'</span><strong>'+esc(f.paso)+'</strong>'+
         '<span class="rol">'+esc(f.rol)+'</span><span class="muted">'+esc(f.nota)+'</span></li>';
     }).join("")+'</ol>';
