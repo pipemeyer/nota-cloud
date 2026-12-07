@@ -21,6 +21,7 @@
   </dl>
 </div>
 
+{% if solicitudes is not None %}
 <h2>Solicitudes que involucran este dato</h2>
 <table>
   <thead><tr><th>Folio</th><th>Derecho</th><th>Estado</th><th>Plazo</th></tr></thead>
@@ -32,4 +33,5 @@
   {% endfor %}
   </tbody>
 </table>
+{% endif %}
 {% endblock %}

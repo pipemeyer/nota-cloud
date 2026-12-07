@@ -50,12 +50,14 @@ Pruebas: `python manage.py test`.
 - **Inventario** (`/privacidad/inventario/`): cada dato personal con qué es, de quién, para qué se usa, base de licitud, en qué sistema está, qué roles lo ven, si es sensible, su nivel de acceso (común, caso reservado, entrega a terceros) y si puede procesarse con IA. Un caso reservado nunca se marca como apto para IA.
 - **Solicitudes de derechos** (`/privacidad/solicitudes/`): acceso, rectificación, supresión, oposición, portabilidad y bloqueo temporal. Estados: recibida, en revisión, prorrogada y respondida (acogida, acogida en parte o denegada). Cada cambio queda en el historial y una solicitud respondida no se reabre.
 - **Plazos** (`privacidad/plazos.py`), según el art. 11 de la Ley 19.628 modificada por la Ley 21.719: 30 días corridos desde el ingreso, prorrogables una sola vez por 30 días corridos con motivo; el bloqueo temporal se responde en 2 días hábiles y no se prorroga. Los días hábiles excluyen fines de semana y los feriados cargados en el admin.
-- Las pantallas piden sesión. Para revisar con datos ficticios:
+- **Permisos por rol**: grupos de Django (encargado de datos, revisor de solicitudes, consulta) definen qué puede hacer cada persona; los datos sensibles y casos reservados solo los ven los roles listados en «quién lo ve» o quien tiene permiso para ver todos. La matriz vigente está en `/privacidad/permisos/` y se ajusta en el admin. Detalle y supuestos por validar en [privacidad/PERMISOS.md](privacidad/PERMISOS.md).
+- Las pantallas piden sesión (`/cuenta/ingresar/`). Para revisar con datos ficticios:
 
 ```bash
 python manage.py migrate
+python manage.py crear_roles                 # grupos de acceso por defecto
 python manage.py createsuperuser
-python manage.py cargar_datos_ficticios     # --borrar para recargar
+python manage.py cargar_datos_ficticios      # --borrar para recargar, --usuarios-demo para cuentas por rol
 python manage.py runserver
 ```
 
@@ -64,5 +66,5 @@ Los sistemas, roles y datos de la carga ficticia son genéricos y se reemplazan 
 ## Pendientes
 
 - Infraestructura como código en AWS (RDS, S3 con KMS, Textract, Bedrock).
-- Autenticación y roles.
-- Privacidad: matriz de permisos por rol (hoy cualquier usuario con sesión ve todo), brechas de seguridad y bóveda de datos sensibles.
+- Autenticación centralizada (SSO) y recuperación de clave.
+- Privacidad: validar la matriz de permisos con SERT, brechas de seguridad y bóveda de datos sensibles.

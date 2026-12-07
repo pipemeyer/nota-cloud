@@ -7,6 +7,7 @@ ejercicio de derechos de los titulares y controlan sus plazos (ver plazos.py).
 
 from datetime import date
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.urls import reverse
@@ -56,10 +57,19 @@ class Sistema(models.Model):
 
 
 class Rol(models.Model):
-    """Rol o cargo que tiene acceso a datos. Base para la futura matriz de permisos."""
+    """Rol o cargo que tiene acceso a datos («quién lo ve» en el inventario).
+
+    Las personas que ejercen el rol ven los datos sensibles y casos reservados
+    que lo tienen listado. Qué puede hacer cada persona en el sistema (ver,
+    editar, gestionar solicitudes) lo definen los grupos: ver permisos.py.
+    """
 
     nombre = models.CharField(max_length=120, unique=True)
     descripcion = models.TextField("descripción", blank=True)
+    usuarios = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name="roles_privacidad",
+        verbose_name="personas que ejercen este rol",
+    )
 
     class Meta:
         ordering = ["nombre"]
@@ -130,9 +140,17 @@ class DatoPersonal(models.Model):
         ordering = ["titular", "nombre"]
         verbose_name = "dato personal"
         verbose_name_plural = "datos personales"
+        permissions = [
+            ("ver_restringidos", "Puede ver todos los datos sensibles y casos reservados"),
+        ]
 
     def __str__(self):
         return f"{self.nombre} ({self.get_titular_display()})"
+
+    @property
+    def es_restringido(self) -> bool:
+        """Sensible o reservado: solo lo ven los roles listados o quien tiene ver_restringidos."""
+        return self.es_sensible or self.nivel_acceso == self.NivelAcceso.RESERVADO
 
     def clean(self):
         if self.nivel_acceso == self.NivelAcceso.RESERVADO and self.permite_ia:
@@ -211,6 +229,9 @@ class Solicitud(models.Model):
         ordering = ["fecha_limite", "folio"]
         verbose_name = "solicitud de derechos"
         verbose_name_plural = "solicitudes de derechos"
+        permissions = [
+            ("gestionar_solicitud", "Puede cambiar el estado de solicitudes y responderlas"),
+        ]
 
     def __str__(self):
         return f"{self.folio} · {self.get_derecho_display()}"

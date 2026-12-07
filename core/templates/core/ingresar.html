@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Ingresar{% endblock %}
+{% block contenido %}
+<div class="panel" style="max-width: 380px; margin: 2rem auto;">
+  <h1>Ingresar</h1>
+  <form method="post">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="errores">Usuario o clave incorrectos.</div>{% endif %}
+    <p>{{ form.username.label_tag }}<br>{{ form.username }}</p>
+    <p>{{ form.password.label_tag }}<br>{{ form.password }}</p>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Ingresar</button>
+  </form>
+</div>
+{% endblock %}

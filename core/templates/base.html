@@ -14,6 +14,8 @@
     header nav a { color: #fff; text-decoration: none; margin-right: 1.2rem; opacity: .85; }
     header nav a.activo, header nav a:hover { opacity: 1; text-decoration: underline; }
     header .usuario { margin-left: auto; font-size: .9rem; opacity: .85; }
+    header .usuario form.salir { display: inline; margin-left: .6rem; }
+    header .usuario form.salir button { background: transparent; border: 1px solid rgba(255,255,255,.6); padding: .15rem .6rem; font-size: .85rem; }
     main { max-width: 1200px; margin: 1.5rem auto; padding: 0 1.5rem; }
     h1 { font-size: 1.5rem; margin: 0 0 .3rem; }
     .bajada { color: var(--gris); margin: 0 0 1.2rem; }
@@ -44,6 +46,8 @@
     .mensajes { list-style: none; padding: 0; }
     .mensajes li { background: #dcefdc; padding: .5rem .9rem; border-radius: 6px; }
     .errores { color: #9b1c1c; }
+    .gris { color: var(--gris); }
+    .aviso { background: #fff8e1; border: 1px solid #f3d27a; border-radius: 6px; padding: .5rem .9rem; margin-bottom: 1rem; }
     .volver { display: inline-block; margin-bottom: .8rem; color: var(--gris); }
     ol.historial { padding-left: 1.2rem; margin: 0; }
     ol.historial li { margin-bottom: .4rem; }
@@ -53,11 +57,13 @@
   <header>
     <div class="marca">{% if brand.logo_url %}<img src="{{ brand.logo_url }}" alt="">{% endif %}{{ brand.name }}</div>
     <nav>
-      {% url 'privacidad:inventario' as url_inventario %}{% url 'privacidad:solicitudes' as url_solicitudes %}
-      <a href="{{ url_inventario }}" {% if request.path|slice:":22" == url_inventario %}class="activo"{% endif %}>Inventario de datos</a>
-      <a href="{{ url_solicitudes }}" {% if request.path|slice:":24" == url_solicitudes %}class="activo"{% endif %}>Solicitudes de derechos</a>
+      {% url 'privacidad:inventario' as url_inventario %}{% url 'privacidad:solicitudes' as url_solicitudes %}{% url 'privacidad:matriz_permisos' as url_permisos %}
+      {% if perms.privacidad.view_datopersonal %}<a href="{{ url_inventario }}" {% if request.path|slice:":22" == url_inventario %}class="activo"{% endif %}>Inventario de datos</a>{% endif %}
+      {% if perms.privacidad.view_solicitud %}<a href="{{ url_solicitudes }}" {% if request.path|slice:":24" == url_solicitudes %}class="activo"{% endif %}>Solicitudes de derechos</a>{% endif %}
+      {% if user.is_authenticated %}<a href="{{ url_permisos }}" {% if request.path == url_permisos %}class="activo"{% endif %}>Permisos</a>{% endif %}
     </nav>
-    {% if user.is_authenticated %}<div class="usuario">{{ user.get_username }}</div>{% endif %}
+    {% if user.is_authenticated %}<div class="usuario">{{ user.get_username }}
+      <form method="post" action="{% url 'salir' %}" class="salir">{% csrf_token %}<button type="submit">Salir</button></form></div>{% endif %}
   </header>
   <main>
     {% if messages %}<ul class="mensajes">{% for m in messages %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
