@@ -15,7 +15,7 @@ function menu(act, usuario){
   var links = PAGINAS.map(function(p){
     return '<a href="'+B+p.href+'"'+(p.id===act?' class="active"':'')+'>'+esc(p.nombre)+'</a>';
   }).join("");
-  return '<div class="marca">Nota Cloud</div><nav>'+links+'</nav>'+
+  return '<div class="marca"><img src="'+B+'assets/logo.svg" alt="">Nota Cloud</div><nav>'+links+'</nav>'+
     '<div class="pie"><span class="muted">'+esc(usuario)+'</span><button class="quiet" id="salir">Salir</button></div>';
 }
 

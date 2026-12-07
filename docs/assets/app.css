@@ -19,7 +19,9 @@ label{display:block;font-size:13px;color:var(--muted)}
 .login{max-width:340px;margin:80px auto;background:var(--card);border:0.5px solid var(--line);border-radius:14px;padding:26px}
 .layout{display:flex;min-height:100vh}
 .side{width:230px;flex-shrink:0;background:var(--card);border-right:0.5px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:14px}
-.marca{font-size:17px;font-weight:500;padding:0 6px}
+.marca{font-size:17px;font-weight:500;padding:0 6px;display:flex;align-items:center;gap:9px}
+.marca img{width:28px;height:28px;border-radius:7px}
+.logo-login{display:block;width:44px;height:44px;margin:0 0 12px}
 .side nav a{display:block;padding:7px 10px;border-radius:8px;color:var(--text);text-decoration:none;font-size:14px;margin-bottom:2px}
 .side nav a:hover{background:var(--bg)}
 .side nav a.active{background:var(--bg);color:var(--accent);font-weight:500}
