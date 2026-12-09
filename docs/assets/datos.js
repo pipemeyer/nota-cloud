@@ -87,6 +87,37 @@ var MODULOS = [
     prototipo:false
   },
   {
+    id:"convivencia", nombre:"Convivencia educativa", estado:"Propuesta detallada", clase:"ok",
+    resumen:"Protocolos de convivencia por colegio, casos con expediente reservado, acompañamiento, plan de gestión y expediente para fiscalización.",
+    roles:"Director de colegio, encargado de convivencia, investigador designado, equipo de apoyo, profesor jefe, área jurídica, apoderado y estudiante.",
+    flujo_titulo:"Etapas del protocolo y responsables",
+    flujo:[
+      {paso:"Activar y proteger", rol:"Convivencia y dirección", nota:"Ingreso, protocolo aplicable del RICE, resguardo inicial y responsable con suplente."},
+      {paso:"Denunciar si corresponde", rol:"Obligados legales y dirección", nota:"Plazo de 24 horas desde el conocimiento. Se registra organismo, fecha y comprobante."},
+      {paso:"Notificar", rol:"Responsable autorizado", nota:"Plantillas para estudiante y apoderado. El apoderado responde por un portal propio."},
+      {paso:"Investigar con garantías", rol:"Investigador designado", nota:"Entrevistas, descargos y evidencias con custodia de originales."},
+      {paso:"Resolver y comunicar", rol:"Autoridad competente", nota:"Informe, resolución fundada con revisión humana y reconsideración."}
+    ],
+    debe:[
+      "Catálogo de protocolos por colegio con versiones del RICE. Inventario base de 39 instrumentos; cada caso conserva la versión con que se abrió.",
+      "Tablero del director con casos abiertos, actuaciones por vencer, planes de acompañamiento y avance del plan de gestión.",
+      "Bandeja de casos con folio, protocolo, responsable y etapa. Las actuaciones urgentes y la denuncia no esperan el cierre de la investigación.",
+      "Notificación de activación (borrador PDF, revisión y autorización de envío) y portal del apoderado para presentar antecedentes.",
+      "Expediente reservado con registro de accesos; el apoderado no ve antecedentes de otras personas.",
+      "Plan de acompañamiento del estudiante con acuerdos, responsables y revisiones, que sigue después de la resolución.",
+      "Plan de Gestión de Convivencia con acciones preventivas, indicadores y evidencias, con información agregada.",
+      "Expediente para la Superintendencia de Educación: selección de antecedentes, revisión de datos de terceros, entrega autorizada y comprobante."
+    ],
+    pendientes:[
+      "Confirmar quiénes son los obligados a denunciar y quién designa al investigador en cada colegio.",
+      "Revisar la aplicabilidad de los 39 instrumentos en cada colegio.",
+      "Datos sensibles (Ley 21.719 y Ley 21.809): definir quién ve cada expediente, y que la IA quede excluida por defecto.",
+      "Relación con el módulo de Fiscalización: si el expediente para la Superintendencia vive aquí o allá.",
+      "Convivencia con el sistema actual de registro de casos, si existe."
+    ],
+    prototipo:false
+  },
+  {
     id:"fiscalizacion", nombre:"Fiscalización", estado:"Propuesta recibida, en revisión", clase:"warn",
     resumen:"Respuesta y defensa frente a requerimientos de fiscalización.",
     roles:"Por definir.",
@@ -97,7 +128,6 @@ var MODULOS = [
 ];
 
 var EN_ESTRUCTURACION = [
-  {nombre:"Casos reservados y convivencia", nota:"Ley 21.809. Acceso restringido y la IA queda excluida por defecto."},
   {nombre:"Repositorio documental", nota:"Núcleo común para todas las áreas."},
   {nombre:"Reportes y cargas externas", nota:"Formatos para SIGE, Nubox y Workera."}
 ];
