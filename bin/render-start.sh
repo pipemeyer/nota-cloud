@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Arranque de la demo publicada en Render. Cada arranque deja la base con los
+# datos ficticios de siempre: lo que se cambie durante una revisión se pierde
+# al reiniciar, y nunca hay datos reales.
+set -euo pipefail
+python manage.py migrate --noinput
+python manage.py crear_roles
+python manage.py cargar_datos_ficticios --borrar --usuarios-demo
+exec gunicorn nota.wsgi:application --bind "0.0.0.0:${PORT:-8000}" --workers 2

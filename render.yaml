@@ -1,0 +1,42 @@
+# Demo pública con datos ficticios (no es una instalación de cliente).
+# Las instalaciones reales van en la cuenta de AWS de cada cliente.
+services:
+  - type: web
+    name: nota-cloud-demo
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: ./bin/render-start.sh
+    healthCheckPath: /salud/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: NOTA_INSTALLATION
+        value: demo
+      - key: NOTA_BRAND_NAME
+        value: Nota Cloud (demo)
+      - key: NOTA_DEMO_CLAVE
+        sync: false
+      - key: POSTGRES_HOST
+        fromDatabase: {name: nota-cloud-demo-db, property: host}
+      - key: POSTGRES_PORT
+        fromDatabase: {name: nota-cloud-demo-db, property: port}
+      - key: POSTGRES_DB
+        fromDatabase: {name: nota-cloud-demo-db, property: database}
+      - key: POSTGRES_USER
+        fromDatabase: {name: nota-cloud-demo-db, property: user}
+      - key: POSTGRES_PASSWORD
+        fromDatabase: {name: nota-cloud-demo-db, property: password}
+
+databases:
+  - name: nota-cloud-demo-db
+    plan: free
+    region: oregon
+    databaseName: nota
+    user: nota
