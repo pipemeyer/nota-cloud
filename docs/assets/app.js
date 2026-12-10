@@ -4,6 +4,7 @@ var PAGINAS = [
   {id:"laboral", nombre:"Plataforma laboral", href:"modulos/laboral.html"},
   {id:"compras", nombre:"Módulo de compras", href:"modulos/compras.html"},
   {id:"matricula", nombre:"Matrícula y cierre", href:"modulos/matricula.html"},
+  {id:"convivencia", nombre:"Convivencia educativa", href:"modulos/convivencia.html"},
   {id:"fiscalizacion", nombre:"Fiscalización", href:"modulos/fiscalizacion.html"},
   {id:"estructuracion", nombre:"En estructuración", href:"en-estructuracion.html"},
   {id:"prototipo", nombre:"Prototipo de flujos", href:"prototipo/"}
