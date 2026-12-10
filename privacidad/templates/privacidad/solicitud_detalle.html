@@ -23,7 +23,7 @@
 </div>
 
 <h2>Datos involucrados</h2>
-<table>
+<div class="tabla"><table>
   <thead><tr><th>Dato</th><th>Sistema</th><th>Clasificación</th></tr></thead>
   <tbody>
   {% for d in datos %}
@@ -33,7 +33,7 @@
     <tr><td colspan="3">{% if datos_ocultos %}Ningún dato visible para tu rol.{% else %}Sin datos asociados.{% endif %}</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% if datos_ocultos %}<p class="aviso">Esta solicitud involucra {{ datos_ocultos }} dato{{ datos_ocultos|pluralize }} sensible{{ datos_ocultos|pluralize }} o reservado{{ datos_ocultos|pluralize }} que tu rol no puede ver{% if perms.privacidad.gestionar_solicitud %}, por eso no puedes cambiar su estado{% endif %}.</p>{% endif %}
 
 {% if form %}

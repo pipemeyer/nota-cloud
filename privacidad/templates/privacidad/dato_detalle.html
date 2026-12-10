@@ -23,7 +23,7 @@
 
 {% if solicitudes is not None %}
 <h2>Solicitudes que involucran este dato</h2>
-<table>
+<div class="tabla"><table>
   <thead><tr><th>Folio</th><th>Derecho</th><th>Estado</th><th>Plazo</th></tr></thead>
   <tbody>
   {% for s in solicitudes %}
@@ -32,6 +32,6 @@
     <tr><td colspan="4">Ninguna.</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endif %}
 {% endblock %}

@@ -46,7 +46,7 @@ class MarcaTests(TestCase):
     def test_variables_vacias_usan_valor_por_defecto(self):
         s = self._cargar_settings(NOTA_BRAND_NAME="", NOTA_BRAND_COLOR="")
         self.assertEqual(s.BRAND["name"], "Nota Cloud")
-        self.assertEqual(s.BRAND["primary_color"], "#1f4e79")
+        self.assertEqual(s.BRAND["primary_color"], "#185FA5")
 
     @override_settings(BRAND={"name": "Marca Prueba", "installation": "x", "primary_color": "#000", "logo_url": ""})
     def test_marca_disponible_en_plantillas(self):
