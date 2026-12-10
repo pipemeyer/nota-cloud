@@ -12,12 +12,11 @@ var PAGINAS = [
 
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
 
-function menu(act, usuario){
+function menu(act){
   var links = PAGINAS.map(function(p){
     return '<a href="'+B+p.href+'"'+(p.id===act?' class="active"':'')+'>'+esc(p.nombre)+'</a>';
   }).join("");
-  return '<div class="marca"><img src="'+B+'assets/logo.svg" alt="">Nota Cloud</div><nav>'+links+'</nav>'+
-    '<div class="pie"><span class="muted">'+esc(usuario)+'</span><button class="quiet" id="salir">Salir</button></div>';
+  return '<div class="marca"><img src="'+B+'assets/logo.svg" alt="">Nota Cloud</div><nav>'+links+'</nav>';
 }
 
 function inicio(){
@@ -69,28 +68,10 @@ function vistaModulo(m){
   return html;
 }
 
-function login(){
-  var f = document.getElementById("login-form");
-  f.onsubmit = function(e){
-    e.preventDefault();
-    var u = f.u.value.trim(), p = f.p.value;
-    if(!u || !p){ document.getElementById("err").textContent = "Escribe usuario y clave."; return; }
-    sessionStorage.setItem("nota_user", u);
-    location.href = "inicio.html";
-  };
-}
-
 document.addEventListener("DOMContentLoaded", function(){
   var pag = document.body.dataset.pagina;
-  if(pag === "login"){ login(); return; }
-  var usuario = sessionStorage.getItem("nota_user");
-  if(!usuario){ location.replace(B+"index.html"); return; }
   var act = pag === "modulo" ? document.body.dataset.modulo : pag;
-  document.getElementById("nav").innerHTML = menu(act, usuario);
-  document.getElementById("salir").onclick = function(){
-    sessionStorage.removeItem("nota_user");
-    location.href = B+"index.html";
-  };
+  document.getElementById("nav").innerHTML = menu(act);
   var c = document.getElementById("contenido");
   if(pag === "inicio") c.innerHTML = inicio();
   else if(pag === "estructuracion") c.innerHTML = estructuracion();
