@@ -68,3 +68,12 @@ Los sistemas, roles y datos de la carga ficticia son genéricos y se reemplazan 
 - Infraestructura como código en AWS (RDS, S3 con KMS, Textract, Bedrock).
 - Autenticación centralizada (SSO) y recuperación de clave.
 - Privacidad: validar la matriz de permisos con SERT, brechas de seguridad y bóveda de datos sensibles.
+
+## Demo publicada (Render)
+
+Para mostrar el avance a terceros hay una demo con datos ficticios descrita en `render.yaml`. No es una instalación de cliente: las instalaciones reales siguen yendo en la cuenta de AWS de cada cliente.
+
+- En Render: **New → Blueprint**, elegir este repositorio y, cuando lo pida, escribir una clave para `NOTA_DEMO_CLAVE`.
+- Cada arranque (`bin/render-start.sh`) migra, crea los roles y recarga los datos ficticios, con las cuentas `demo.encargado`, `demo.revisor` y `demo.consulta`, todas con la clave de `NOTA_DEMO_CLAVE`. Lo que se cambie durante una revisión se pierde al reiniciar.
+- Plan gratuito: el servicio se duerme tras 15 minutos sin visitas (la primera carga tarda cerca de un minuto) y la base gratuita de Render vence a los 30 días.
+- Los estáticos los sirve la propia app con WhiteNoise.

@@ -10,6 +10,7 @@ muestra una sola vez, para recorrer el módulo con cada rol.
 Uso:  python manage.py cargar_datos_ficticios [--borrar] [--usuarios-demo]
 """
 
+import os
 import secrets
 from datetime import date, timedelta
 
@@ -184,12 +185,18 @@ class Command(BaseCommand):
     def _crear_usuarios_demo(self, roles):
         User = get_user_model()
         for usuario, grupo, roles_inventario, es_staff in USUARIOS_DEMO:
-            clave = secrets.token_urlsafe(12)
+            # NOTA_DEMO_CLAVE fija una clave común para una demo publicada, así no
+            # queda impresa en los registros del servidor.
+            clave = os.environ.get("NOTA_DEMO_CLAVE") or secrets.token_urlsafe(12)
             cuenta, _ = User.objects.get_or_create(username=usuario)
             cuenta.set_password(clave)
             cuenta.is_staff = es_staff
             cuenta.save()
             cuenta.groups.set([Group.objects.get(name=grupo)])
             cuenta.roles_privacidad.set([roles[r] for r in roles_inventario if r in roles])
-            self.stdout.write(f"  {usuario} ({grupo}) · clave: {clave}")
-        self.stdout.write("Guarda estas claves: no se vuelven a mostrar.")
+            if os.environ.get("NOTA_DEMO_CLAVE"):
+                self.stdout.write(f"  {usuario} ({grupo}) · clave: la de NOTA_DEMO_CLAVE")
+            else:
+                self.stdout.write(f"  {usuario} ({grupo}) · clave: {clave}")
+        if not os.environ.get("NOTA_DEMO_CLAVE"):
+            self.stdout.write("Guarda estas claves: no se vuelven a mostrar.")
