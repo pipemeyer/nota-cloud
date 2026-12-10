@@ -20,7 +20,7 @@ services:
       - key: NOTA_INSTALLATION
         value: demo
       - key: NOTA_BRAND_NAME
-        value: Nota Cloud (demo)
+        value: Nota Cloud
       - key: NOTA_DEMO_CLAVE
         sync: false
       - key: POSTGRES_HOST

@@ -22,7 +22,7 @@
   <button type="submit">Filtrar</button>
 </form>
 
-<table>
+<div class="tabla"><table>
   <thead><tr><th>Folio</th><th>Derecho</th><th>Titular</th><th>Ingreso</th><th>Fecha límite</th><th>Estado</th><th>Plazo</th></tr></thead>
   <tbody>
   {% for s in solicitudes %}
@@ -39,5 +39,5 @@
     <tr><td colspan="7">No hay solicitudes que coincidan con el filtro.</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endblock %}

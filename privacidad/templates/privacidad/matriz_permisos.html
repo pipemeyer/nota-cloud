@@ -4,7 +4,7 @@
 <h1>Permisos por rol</h1>
 <p class="bajada">Qué puede hacer cada grupo en el módulo de privacidad. Los grupos y sus permisos se ajustan en el administrador, en «Grupos».</p>
 
-<table>
+<div class="tabla"><table>
   <thead><tr><th>Capacidad</th>{% for g in grupos %}<th>{{ g.name }}<br><small>{{ g.personas }} persona{{ g.personas|pluralize }}</small></th>{% endfor %}</tr></thead>
   <tbody>
   {% for etiqueta, celdas in filas %}
@@ -14,7 +14,7 @@
   {% endfor %}
   {% if not grupos %}<tr><td>No hay grupos con permisos de privacidad. Ejecuta <code>python manage.py crear_roles</code>.</td></tr>{% endif %}
   </tbody>
-</table>
+</table></div>
 
 <h2>Roles</h2>
 <div class="panel">

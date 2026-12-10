@@ -23,7 +23,7 @@
   <button type="submit">Filtrar</button>
 </form>
 
-<table>
+<div class="tabla"><table>
   <thead><tr><th>Qué dato</th><th>De quién</th><th>Para qué</th><th>En qué sistema</th><th>Quién lo ve</th><th>Clasificación</th></tr></thead>
   <tbody>
   {% for d in datos %}
@@ -42,5 +42,5 @@
     <tr><td colspan="6">No hay datos que coincidan con el filtro.</td></tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endblock %}

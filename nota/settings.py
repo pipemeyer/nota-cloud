@@ -136,7 +136,7 @@ LOGOUT_REDIRECT_URL = "ingresar"
 BRAND = {
     "name": env("NOTA_BRAND_NAME", "Nota Cloud"),
     "installation": env("NOTA_INSTALLATION", "dev"),
-    "primary_color": env("NOTA_BRAND_COLOR", "#1f4e79"),
+    "primary_color": env("NOTA_BRAND_COLOR", "#185FA5"),
     "logo_url": env("NOTA_BRAND_LOGO_URL", ""),
 }
 
