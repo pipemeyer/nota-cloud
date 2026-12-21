@@ -25,7 +25,7 @@ var MODULOS = [
       "Anexos de contrato: ajuste de remuneración con autorización del Directorio.",
       "Término laboral: propuesta con motivo y antecedentes, finiquito, firma, pago y registro en Mi DT.",
       "Carpeta laboral por persona: ingreso, contratos, remuneraciones, jornada y término.",
-      "Reportes y cargas hacia Nubox, Numenus, Workera y SIGE.",
+      "Reportes y cargas hacia Nubox, Numerus, Workera y SIGE.",
       "Fiscalización: requerimientos de la Dirección del Trabajo y de la Superintendencia de Educación."
     ],
     pendientes:[
@@ -58,31 +58,96 @@ var MODULOS = [
   },
   {
     id:"matricula", nombre:"Matrícula y cierre de año", estado:"Propuesta detallada", clase:"ok",
-    resumen:"Admisión y matrícula, becas, aranceles y pagarés, cierre académico y envíos a Mineduc.",
-    roles:"Encargado de admisión y matrícula, apoderado, comisión de becas, administración, recaudación, nivel central, director, profesor jefe, UTP y encargado SIGE.",
-    flujo_titulo:"Procesos y responsables",
+    resumen:"Matrícula y admisión, información estudiantil, cierre académico, envíos a Mineduc, becas, aranceles, subvenciones y financiamiento compartido.",
+    roles:"Director, encargado de admisión, encargado de matrícula, apoderado, profesor jefe, UTP, encargado SIGE, comisión de becas, recaudación, administración, contabilidad, tesorería, nivel central y administrador institucional.",
+    flujo_titulo:"Aplicaciones y responsables",
     flujo:[
-      {paso:"Admisión y matrícula", rol:"Encargado de matrícula, apoderado y profesor", nota:"Formulario web propio, nóminas SAE y SIGE, ficha única y formalización."},
+      {paso:"Matrícula y admisión", rol:"Encargados de admisión y matrícula, apoderado", nota:"Dos paneles que comparten una sola ficha. Formulario web, nóminas SAE y SIGE, documentos y formalización."},
+      {paso:"Información estudiantil", rol:"Director", nota:"Cursos, nóminas de vigentes y retirados, asistencia y ficha con los 24 campos de SIGE."},
+      {paso:"Cierre académico", rol:"Director, profesor jefe y UTP", nota:"Seguimiento, planes de acompañamiento, casos especiales y situación final."},
+      {paso:"Envíos Mineduc", rol:"Encargado SIGE y director", nota:"Archivos para SAE y SIGE, firma de actas y constancias."},
       {paso:"Becas", rol:"Comisión de becas, administración y apoderado", nota:"Convocatoria, postulación, ranking revisable, apelación y resolución."},
       {paso:"Aranceles y pagarés", rol:"Recaudación, director, nivel central y administración", nota:"Cuenta familiar, regularizaciones y custodia del pagaré."},
-      {paso:"Cierre académico", rol:"Director, profesor jefe y UTP", nota:"Seguimiento, planes de acompañamiento, casos especiales y situación final."},
-      {paso:"Envíos Mineduc", rol:"Encargado SIGE y director", nota:"Archivos para SAE y SIGE, firma de actas y constancias."}
+      {paso:"Finanzas y subvenciones", rol:"Apoderado, director, contabilidad y tesorería", nota:"Pago de cuotas, liquidación de subvenciones, contabilización, conciliación y cierre del período."}
     ],
+    matriz:{
+      titulo:"Perfiles y acceso a información (propuesta por validar)", encabezado:"Perfil", texto:true,
+      nota:"Sin permiso, los datos y las acciones se ocultan también en búsquedas, paneles y archivos exportados. Cada cambio de permiso queda registrado.",
+      columnas:["Información y acciones","Información financiera","Alcance"],
+      filas:[
+        {funcion:"Director", celdas:["Matrícula, admisión y seguimiento","Solo si está autorizado","Su colegio"]},
+        {funcion:"Admisión / matrícula", celdas:["Cupos, fichas y firmas","Sin acceso a importes","Cursos asignados"]},
+        {funcion:"Comisión de becas", celdas:["Antecedentes y resolución de becas","Solo beneficio y datos pertinentes","Convocatoria asignada"]},
+        {funcion:"Recaudación / administración", celdas:["Aranceles, pagos, recibos y convenios","Consulta y operación autorizadas","Colegio asignado"]},
+        {funcion:"Profesor / UTP", celdas:["Cursos, asistencia y cierre académico","Sin acceso financiero","Cursos a su cargo"]},
+        {funcion:"Nivel central", celdas:["Consolidado y resolución de solicitudes","Según atribuciones otorgadas","Colegios autorizados"]}
+      ]
+    },
     debe:[
+      "Panel de Matrícula para el director: matrícula vigente, proyección del año siguiente, cupos, becas, retiros, cierre de cursos, ingresos proyectados y morosidad. Los montos aparecen solo con permiso financiero.",
+      "Panel de Admisión: cupos informados y matriculados, nuevos por SAE y por otras vías, renovaciones y firma de documentos. Sin importes.",
       "Admisión: formulario web propio con aviso de privacidad, bandeja del encargado e importación de nóminas SAE y SIGE.",
-      "Ficha única del estudiante y expediente con documentos firmados (ficha, PEI, RICE, autorizaciones y pagaré si aplica).",
-      "Becas: convocatoria versionada, postulación con RSH y liquidaciones, ranking revisable, apelación y aplicación al arancel.",
+      "Ficha única del estudiante con los 24 campos de SIGE y expediente con documentos firmados (ficha, PEI, RICE, autorizaciones y pagaré si aplica).",
+      "Nómina por curso con asistencia calculada desde la incorporación y, para retirados, hasta la fecha de retiro.",
+      "Becas: convocatoria versionada, postulación con RSH y liquidaciones, ranking revisable, apelación y aplicación al arancel. Reemplaza el formulario del proveedor externo.",
       "Cuenta familiar: cargos, becas, pagos y recibos; regularizaciones resueltas por el nivel central.",
       "Pagarés: control de integridad, notaría y ubicación del original.",
+      "Portal de pago del apoderado: cuota con rebaja aplicada, pago en línea por pasarela externa y comprobante. El saldo baja solo con el pago confirmado.",
+      "Transferencias informadas: el director adjunta el respaldo y tesorería confirma el abono antes de aplicarlo a la cuota.",
+      "Subvenciones: estimación interna según matrícula y asistencia, comparada con la liquidación oficial. Se contabiliza el monto oficial, por fuente (General, SEP y PIE).",
+      "Conciliación bancaria y cierre del período, con expediente para el Comprobante de Ingreso a Caja y la rendición a la Superintendencia de Educación.",
       "Cierre académico: avance por curso, planes de acompañamiento, validación por UTP y decisiones fundadas.",
-      "Salidas para SAE y SIGE (matrícula, situación final) con constancia de cada carga."
+      "Salidas para SAE y SIGE (matrícula, situación final) con constancia de cada carga. Los trámites oficiales siguen en esos sistemas."
     ],
     pendientes:[
-      "Confirmar roles de Ricardo Rosales y Miguel Vilches. La versión actualizada (3 de diciembre) se envió el 7 de diciembre a Pilar Mallea.",
-      "Datos sensibles: antecedentes económicos, salud o discapacidad en becas, e informes de acompañamiento. Definir quién los ve.",
-      "Régimen por colegio: qué funciones financieras aplican a colegios pagados y gratuitos.",
-      "Convivencia con Colegium, EduFácil y el sistema de becas externo.",
-      "Confirmar canal de carga a SIGE (planilla o API)."
+      "Confirmar roles de Ricardo Rosales y Miguel Vilches. La versión del 21 de diciembre tampoco los menciona.",
+      "Validar la tabla de perfiles: qué directores tienen acceso financiero y quién otorga los permisos.",
+      "Datos sensibles: código de etnia en la ficha, antecedentes económicos, salud o discapacidad en becas, e informes de acompañamiento. Definir quién los ve.",
+      "Régimen por colegio y año: en cuáles se habilita el cobro de financiamiento compartido. En los gratuitos queda deshabilitado.",
+      "Elegir la pasarela de pago y definir cómo se registran sus comisiones.",
+      "Validar con el contador la política de devengo, las cuentas por fuente y los requisitos de rendición.",
+      "Convivencia o migración desde Colegium, EduFácil y el sistema de becas externo.",
+      "SIGE: la propuesta usa archivos exportables. Validar la plantilla oficial vigente; la conexión directa queda para una etapa posterior.",
+      "Faltan los pantallazos de los sistemas que hoy usan los colegios."
+    ],
+    prototipo:false
+  },
+  {
+    id:"remuneraciones", nombre:"Remuneraciones y contabilidad", estado:"Propuesta detallada", clase:"ok",
+    resumen:"Desde las novedades del colegio hasta el cálculo, la contabilización, el pago, la conciliación y la rendición por subvención.",
+    roles:"Director, encargado de remuneraciones, jefatura de contabilidad y remuneraciones, contabilidad central, tesorería y nivel central.",
+    flujo_titulo:"Proceso mensual y responsables",
+    flujo:[
+      {paso:"Actualizar base y novedades", rol:"Director y encargado del colegio", nota:"Nómina vigente, altas, bajas, asistencia, licencias y respaldos."},
+      {paso:"Revisar y dar visto bueno", rol:"Jefatura de contabilidad y remuneraciones", nota:"Observa y devuelve, o aprueba una versión exacta del lote."},
+      {paso:"Calcular y contabilizar", rol:"Remuneraciones y contabilidad central", nota:"Liquidaciones, cierre de nómina y asiento por fuente de financiamiento."},
+      {paso:"Pagar remuneraciones", rol:"Tesorería", nota:"Archivo bancario de la nómina cerrada, confirmación y conciliación."},
+      {paso:"Pagar cotizaciones y otros", rol:"Tesorería y remuneraciones", nota:"Archivo Previred, impuesto, convenios y beneficios docentes."},
+      {paso:"Rendir gastos anuales", rol:"Jefatura de contabilidad", nota:"Cuadratura por colegio y fuente, con informe y respaldos."}
+    ],
+    debe:[
+      "Panel del director: personas esperadas, altas pendientes, novedades por subsanar y estado del período.",
+      "Cruce con contratación: avisa si una persona con contrato vigente falta en la nómina, o si una ya terminada sigue incluida.",
+      "Novedades mensuales (horas adicionales, licencias, atrasos, reemplazos) con origen y respaldo, e importación de asistencia desde Workera o planilla.",
+      "Envío por versiones: una corrección abre una versión nueva que vuelve a revisión.",
+      "Cálculo por contrato consolidado por persona, con Carrera Docente, bienios, descuentos y aportes del empleador. Topes y tasas configurables por período.",
+      "Reliquidación: simula la diferencia sin tocar la nómina aprobada. Si el período ya se pagó, se tramita el diferencial.",
+      "Contabilización: reglas por concepto, distribución del gasto por colegio y fuente (General, SEP y PIE) y comprobante cuadrado.",
+      "Pago: archivo bancario, conciliación con la cartola y reintento solo de los abonos rechazados.",
+      "Reportes: Libro de Remuneraciones Electrónico para Mi DT, planillas de apoyo para SIGE y declaraciones juradas 1887 y 1879 para el SII. La carga se hace en cada canal oficial y aquí queda el acuse.",
+      "Expediente mensual y rendición anual a la Superintendencia de Educación, con nómina, comprobantes, cartolas y planillas previsionales.",
+      "Controles: quien prepara el lote no autoriza su cierre, la subrogación tiene fechas y alcance, y las cuentas bancarias se muestran enmascaradas."
+    ],
+    pendientes:[
+      "Definir el alcance: calcular la nómina en la plataforma o seguir calculando en Nubox o Numerus e importar el resultado. La propuesta plantea cálculo propio y usa esos sistemas como referencia y para la transición.",
+      "Aclarar el calendario: la propuesta contabiliza entre los días 7 y 13 y habilita el pago después, pero paga el último día hábil. Falta precisar a qué mes corresponde cada hito y qué pasa con las novedades posteriores al corte.",
+      "Validar con el contador el plan de cuentas, los parámetros de cálculo, los vencimientos y la regla para repartir el gasto entre subvenciones.",
+      "Confirmar formatos vigentes de Previred, Mi DT, SIGE, SII, Superintendencia y de cada banco.",
+      "Datos sensibles (Ley 21.719): licencias médicas, liquidaciones y cuentas bancarias. Definir quién ve cada una y quién puede exportarlas.",
+      "Honorarios: la declaración 1879 depende de un libro de honorarios que la propuesta no detalla.",
+      "Convivencia con Buk, que esta propuesta no menciona.",
+      "Motor contable común con Compras y con las finanzas de Matrícula, para no contabilizar en tres lugares.",
+      "Faltan los pantallazos de los sistemas que hoy usan los colegios."
     ],
     prototipo:false
   },

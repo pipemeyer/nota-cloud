@@ -46,3 +46,4 @@ th,td{padding:9px 12px;text-align:left;border-bottom:0.5px solid var(--line);whi
 th{font-weight:500;color:var(--muted);font-size:13px}
 td.vacio{color:var(--muted)}
 tr:last-child td{border-bottom:0}
+.tabla.texto td{white-space:normal;vertical-align:top}
