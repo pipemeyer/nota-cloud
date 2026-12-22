@@ -4,6 +4,7 @@ var PAGINAS = [
   {id:"laboral", nombre:"Plataforma laboral", href:"modulos/laboral.html"},
   {id:"compras", nombre:"Módulo de compras", href:"modulos/compras.html"},
   {id:"matricula", nombre:"Matrícula y cierre", href:"modulos/matricula.html"},
+  {id:"remuneraciones", nombre:"Remuneraciones y contabilidad", href:"modulos/remuneraciones.html"},
   {id:"convivencia", nombre:"Convivencia educativa", href:"modulos/convivencia.html"},
   {id:"fiscalizacion", nombre:"Fiscalización", href:"modulos/fiscalizacion.html"},
   {id:"estructuracion", nombre:"En estructuración", href:"en-estructuracion.html"},
@@ -54,13 +55,13 @@ function vistaModulo(m){
     }).join("")+'</ol>';
   }
   if(m.matriz){
-    html += '<h3>Matriz de roles y funciones</h3><div class="tabla"><table><thead><tr><th>Función</th>'+
+    html += '<h3>'+esc(m.matriz.titulo||"Matriz de roles y funciones")+'</h3><div class="tabla'+(m.matriz.texto?' texto':'')+'"><table><thead><tr><th>'+esc(m.matriz.encabezado||"Función")+'</th>'+
       m.matriz.columnas.map(function(c){return '<th>'+esc(c)+'</th>';}).join("")+'</tr></thead><tbody>'+
       m.matriz.filas.map(function(f){
         return '<tr><td>'+esc(f.funcion)+'</td>'+f.celdas.map(function(c){
           return '<td'+(c==="—"?' class="vacio"':'')+'>'+esc(c)+'</td>';
         }).join("")+'</tr>';
-      }).join("")+'</tbody></table></div><p class="muted">«—» indica que todavía no está definido.</p>';
+      }).join("")+'</tbody></table></div><p class="muted">'+esc(m.matriz.nota||"«—» indica que todavía no está definido.")+'</p>';
   }
   html += '<h3>Qué debe tener</h3>'+lista(m.debe)+
     '<h3>Pendiente de validar</h3>'+lista(m.pendientes)+
