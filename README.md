@@ -66,7 +66,7 @@ Los sistemas, roles y datos de la carga ficticia son genéricos y se reemplazan 
 
 ## Ingreso
 
-- **Límite de intentos:** cinco claves malas bloquean al usuario por 15 minutos, en el login propio y en el del admin. Para desbloquear antes: `python manage.py axes_reset_username <usuario>`.
+- **Límite de intentos:** cinco claves malas bloquean al usuario por 15 minutos, en el login propio y en el del admin. Para desbloquear antes: `python manage.py axes_reset_username <usuario>`. Como el bloqueo es por usuario, alguien que lo conozca puede provocarlo. `NOTA_LIMITE_INTENTOS=0` lo apaga; solo se usa en la demo.
 - **Segundo factor:** fuera de `DJANGO_DEBUG=1` toda cuenta debe registrar una aplicación de códigos en su primer ingreso. Si alguien pierde su teléfono, un superusuario borra su «TOTP device» en el admin y la persona lo registra de nuevo. `NOTA_SEGUNDO_FACTOR=0` lo apaga; solo se usa en la demo, porque sus cuentas son compartidas.
 - **HTTPS:** fuera de `DJANGO_DEBUG=1` la app redirige todo a HTTPS, salvo `/salud/`. El balanceador debe enviar `X-Forwarded-Proto`; si no, el sitio entra en un ciclo de redirecciones.
 

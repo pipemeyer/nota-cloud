@@ -326,9 +326,11 @@ class SolicitudAdminTests(PermisosBase):
                 respuesta = self.client.post(self.url(s), self.formulario(s, titular_nombre="Cambiado"))
                 self.assertEqual(respuesta.status_code, 403)
                 self.assertEqual(self.client.post(self.url(s, "delete"), {"post": "yes"}).status_code, 403)
-                self.client.post(reverse("admin:privacidad_solicitud_changelist"), {
+                respuesta = self.client.post(reverse("admin:privacidad_solicitud_changelist"), {
                     "action": "delete_selected", "_selected_action": s.pk, "post": "yes",
                 })
+                if usuario == superusuario:  # el encargado ni siquiera tiene la acción
+                    self.assertEqual(respuesta.status_code, 403)
                 s.refresh_from_db()
                 self.assertNotEqual(s.titular_nombre, "Cambiado")
 

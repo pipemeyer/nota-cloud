@@ -5,6 +5,8 @@
 set -euo pipefail
 # Las cuentas demo son compartidas: no pueden tener un segundo factor personal.
 export NOTA_SEGUNDO_FACTOR=0
+# Ni límite de intentos: cualquiera que sepa el usuario podría bloquear la demo.
+export NOTA_LIMITE_INTENTOS=0
 python manage.py migrate --noinput
 python manage.py crear_roles
 python manage.py cargar_datos_ficticios --borrar --usuarios-demo

@@ -154,6 +154,7 @@ BRAND = {
 
 # Límite de intentos de clave, por usuario: detrás de un balanceador la IP no es
 # confiable. Vale para el login propio y el del admin.
+AXES_ENABLED = env("NOTA_LIMITE_INTENTOS", "1") == "1"
 AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = timedelta(minutes=15)
 AXES_LOCKOUT_PARAMETERS = ["username"]
