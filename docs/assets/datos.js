@@ -7,7 +7,7 @@ var MODULOS = [
       {paso:"Solicitud", rol:"Director", nota:"Solicita la contratación."},
       {paso:"Autorización", rol:"Directorio (Académica y Financiera)", nota:"Autoriza la contratación."},
       {paso:"Ficha", rol:"Persona seleccionada", nota:"Cinco documentos. Revisar datos personales (Ley 21.719)."},
-      {paso:"Validación", rol:"Abogado", nota:"Valida la ficha antes del contrato."},
+      {paso:"Validación", rol:"Director, área laboral y abogado", nota:"El director aprueba la ficha, el área laboral revisa los archivos y el abogado valida antes del contrato."},
       {paso:"Contrato", rol:"Abogado", nota:"Se genera desde modelo y se carga firmado."}
     ],
     roles_lista:["Director","Directorio (Académica y Financiera)","Abogado","Área laboral central","Trabajador"],
@@ -206,7 +206,7 @@ var MODULOS = [
         {funcion:"Área laboral", celdas:["Sin tareas en la propuesta","Reúne antecedentes y prepara la entrega","Corrige observaciones laborales"]},
         {funcion:"Área jurídica", celdas:["Valida plazos y respuestas, y conduce la defensa","Valida plazos y define la vía de defensa","Valida el estado de cada sanción"]},
         {funcion:"Finanzas", celdas:["Sin tareas en la propuesta","Sin tareas en la propuesta","Programa pagos y registra comprobantes"]},
-        {funcion:"Directorio", celdas:["Por definir","Por definir","Ve casos, resultados y costos de todos los colegios"]}
+        {funcion:"Directorio", celdas:["Por definir","Por definir","Ve resultados y costos por colegio. Acceso al detalle de cada caso por definir"]}
       ]
     },
     debe:[
