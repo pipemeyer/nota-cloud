@@ -74,6 +74,16 @@ class SolicitudTests(TestCase):
             s.cambiar_estado(Solicitud.Estado.EN_REVISION)
         self.assertEqual(EventoSolicitud.objects.filter(solicitud=s).count(), 2)
 
+    def test_respuesta_simultanea_no_pisa_la_primera(self):
+        s = self.crear()
+        otra_pantalla = Solicitud.objects.get(pk=s.pk)
+        s.cambiar_estado(Solicitud.Estado.ACOGIDA, "Primera respuesta")
+        with self.assertRaises(ValidationError):
+            otra_pantalla.cambiar_estado(Solicitud.Estado.DENEGADA, "Segunda respuesta")
+        s.refresh_from_db()
+        self.assertEqual((s.estado, s.respuesta), (Solicitud.Estado.ACOGIDA, "Primera respuesta"))
+        self.assertEqual(s.eventos.count(), 2)
+
     def test_denegar_exige_motivo(self):
         for estado in [Solicitud.Estado.DENEGADA, Solicitud.Estado.ACOGIDA_PARCIAL]:
             with self.subTest(estado=estado):

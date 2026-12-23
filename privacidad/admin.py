@@ -56,6 +56,13 @@ class SolicitudAdmin(admin.ModelAdmin):
     filter_horizontal = ["datos"]
     inlines = [EventoInline]
 
+    def get_object(self, request, object_id, from_field=None):
+        # Al guardar, toma la fila antes de leerla (el admin ya abrió la
+        # transacción): así no pisa una respuesta que llegó mientras se editaba.
+        if request.method == "POST":
+            self.model.objects.select_for_update().filter(pk=object_id).first()
+        return super().get_object(request, object_id, from_field)
+
     def has_change_permission(self, request, obj=None):
         if obj is not None and not obj.esta_abierta:
             return False

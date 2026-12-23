@@ -112,6 +112,7 @@ class SegundoFactorTests(TestCase):
                 respuesta = self.client.get(url)
                 self.assertEqual(respuesta.status_code, 302)
                 self.assertTrue(respuesta.url.startswith(self.URL))
+        self.assertRedirects(self.client.post("/admin/"), self.URL)
         self.assertEqual(self.client.get("/salud/").status_code, 200)
 
     def test_registro_y_segundo_ingreso(self):

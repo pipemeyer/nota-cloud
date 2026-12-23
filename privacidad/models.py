@@ -313,9 +313,14 @@ class Solicitud(models.Model):
         numero = int(ultimo.rsplit("-", 1)[1]) + 1 if ultimo else 1
         return f"{prefijo}{numero:04d}"
 
+    @transaction.atomic
     def cambiar_estado(self, nuevo: str, nota: str = "", fecha: date | None = None, usuario=None):
         """Mueve la solicitud a otro estado, validando la transición y dejando
         registro de quién lo hizo. Sin usuario, el cambio queda como del sistema."""
+        # Se valida contra lo guardado, no contra lo que se cargó en pantalla: si
+        # otra persona respondió mientras tanto, su respuesta no se pisa.
+        Solicitud.objects.select_for_update().get(pk=self.pk)
+        self.refresh_from_db()
         nuevo = self.Estado(nuevo)
         if nuevo not in self.TRANSICIONES[self.Estado(self.estado)]:
             raise ValidationError(
@@ -337,9 +342,8 @@ class Solicitud(models.Model):
             if nota:
                 self.respuesta = nota
         self.estado = nuevo
-        with transaction.atomic():
-            self.save()
-            EventoSolicitud.objects.create(solicitud=self, estado=nuevo, nota=nota, usuario=usuario)
+        self.save()
+        EventoSolicitud.objects.create(solicitud=self, estado=nuevo, nota=nota, usuario=usuario)
 
 
 class EventoSolicitud(models.Model):

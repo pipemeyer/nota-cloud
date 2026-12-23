@@ -3,7 +3,9 @@ from base64 import b32encode
 import qrcode
 import qrcode.image.svg
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -57,9 +59,12 @@ def segundo_factor(request):
     dispositivo = TOTPDevice.objects.filter(user=request.user, confirmed=True).first()
     registrando = dispositivo is None
     if registrando:
-        dispositivo, _ = TOTPDevice.objects.get_or_create(
-            user=request.user, confirmed=False, defaults={"name": "Aplicación de códigos"},
-        )
+        with transaction.atomic():
+            # Dos pestañas a la vez no deben crear dos dispositivos.
+            get_user_model().objects.select_for_update().get(pk=request.user.pk)
+            dispositivo, _ = TOTPDevice.objects.get_or_create(
+                user=request.user, confirmed=False, defaults={"name": "Aplicación de códigos"},
+            )
 
     form = CodigoForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
