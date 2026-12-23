@@ -35,7 +35,7 @@ class EventoInline(admin.TabularInline):
     model = EventoSolicitud
     extra = 0
     can_delete = False
-    readonly_fields = ["estado", "nota", "fecha"]
+    readonly_fields = ["estado", "nota", "usuario", "fecha"]
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -44,13 +44,36 @@ class EventoInline(admin.TabularInline):
 @admin.register(Solicitud)
 class SolicitudAdmin(admin.ModelAdmin):
     """Para ingresar solicitudes. Los cambios de estado se hacen desde la pantalla
-    de detalle, que valida las transiciones y deja historial."""
+    de detalle, que valida las transiciones y deja historial. Una solicitud
+    respondida queda solo de lectura, también para superusuarios."""
 
     list_display = ["folio", "derecho", "estado", "fecha_ingreso", "fecha_limite"]
     list_filter = ["derecho", "estado"]
-    readonly_fields = ["folio", "estado", "fecha_limite", "prorrogada", "fecha_respuesta"]
+    readonly_fields = [
+        "folio", "estado", "fecha_limite", "prorrogada", "motivo_prorroga",
+        "fecha_respuesta", "respuesta",
+    ]
     filter_horizontal = ["datos"]
     inlines = [EventoInline]
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and not obj.esta_abierta:
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and not obj.esta_abierta:
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def save_model(self, request, obj, form, change):
+        obj.save(usuario=request.user)
+        if change and form.changed_data:
+            campos = ", ".join(str(form.fields[c].label).lower() for c in form.changed_data)
+            EventoSolicitud.objects.create(
+                solicitud=obj, estado=obj.estado, usuario=request.user,
+                nota=f"Datos corregidos: {campos}.",
+            )
 
 
 @admin.register(Feriado)

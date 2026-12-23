@@ -189,6 +189,10 @@ class Solicitud(models.Model):
     ESTADOS_ABIERTOS = {Estado.RECIBIDA, Estado.EN_REVISION, Estado.PRORROGADA}
     ESTADOS_CERRADOS = {Estado.ACOGIDA, Estado.ACOGIDA_PARCIAL, Estado.DENEGADA}
 
+    # Denegar, en todo o en parte, exige fundamento (art. 11 de la Ley 19.628
+    # modificada por la Ley 21.719).
+    ESTADOS_CON_MOTIVO = {Estado.DENEGADA, Estado.ACOGIDA_PARCIAL}
+
     # Transiciones permitidas. Una solicitud respondida no se reabre.
     TRANSICIONES = {
         Estado.RECIBIDA: {Estado.EN_REVISION, *ESTADOS_CERRADOS},
@@ -286,7 +290,7 @@ class Solicitud(models.Model):
 
     # --- Flujo ----------------------------------------------------------
 
-    def save(self, *args, **kwargs):
+    def save(self, *args, usuario=None, **kwargs):
         nueva = self.pk is None
         if nueva and not self.folio:
             self.folio = self._siguiente_folio()
@@ -296,6 +300,7 @@ class Solicitud(models.Model):
             if nueva:
                 EventoSolicitud.objects.create(
                     solicitud=self, estado=self.estado, nota="Solicitud ingresada.",
+                    usuario=usuario,
                 )
 
     def _siguiente_folio(self) -> str:
@@ -308,12 +313,17 @@ class Solicitud(models.Model):
         numero = int(ultimo.rsplit("-", 1)[1]) + 1 if ultimo else 1
         return f"{prefijo}{numero:04d}"
 
-    def cambiar_estado(self, nuevo: str, nota: str = "", fecha: date | None = None):
-        """Mueve la solicitud a otro estado, validando la transición y dejando registro."""
+    def cambiar_estado(self, nuevo: str, nota: str = "", fecha: date | None = None, usuario=None):
+        """Mueve la solicitud a otro estado, validando la transición y dejando
+        registro de quién lo hizo. Sin usuario, el cambio queda como del sistema."""
         nuevo = self.Estado(nuevo)
         if nuevo not in self.TRANSICIONES[self.Estado(self.estado)]:
             raise ValidationError(
                 f"No se puede pasar de «{self.get_estado_display()}» a «{nuevo.label}»."
+            )
+        if nuevo in self.ESTADOS_CON_MOTIVO and not nota.strip():
+            raise ValidationError(
+                "Para denegar una solicitud, en todo o en parte, hay que indicar el motivo."
             )
         if nuevo == self.Estado.PRORROGADA:
             if self.derecho == self.Derecho.BLOQUEO:
@@ -329,7 +339,7 @@ class Solicitud(models.Model):
         self.estado = nuevo
         with transaction.atomic():
             self.save()
-            EventoSolicitud.objects.create(solicitud=self, estado=nuevo, nota=nota)
+            EventoSolicitud.objects.create(solicitud=self, estado=nuevo, nota=nota, usuario=usuario)
 
 
 class EventoSolicitud(models.Model):
@@ -338,6 +348,12 @@ class EventoSolicitud(models.Model):
     solicitud = models.ForeignKey(Solicitud, on_delete=models.CASCADE, related_name="eventos")
     estado = models.CharField(max_length=20, choices=Solicitud.Estado.choices)
     nota = models.TextField(blank=True)
+    # PROTECT: una cuenta con historial se desactiva, no se borra. Vacío en los
+    # eventos del sistema y en los anteriores a este campo.
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="eventos_solicitud", verbose_name="hecho por",
+    )
     fecha = models.DateTimeField(auto_now_add=True)
 
     class Meta:

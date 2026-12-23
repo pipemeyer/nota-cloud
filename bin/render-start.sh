@@ -3,6 +3,8 @@
 # datos ficticios de siempre: lo que se cambie durante una revisión se pierde
 # al reiniciar, y nunca hay datos reales.
 set -euo pipefail
+# Las cuentas demo son compartidas: no pueden tener un segundo factor personal.
+export NOTA_SEGUNDO_FACTOR=0
 python manage.py migrate --noinput
 python manage.py crear_roles
 python manage.py cargar_datos_ficticios --borrar --usuarios-demo

@@ -50,6 +50,7 @@ Pruebas: `python manage.py test`.
 - **Inventario** (`/privacidad/inventario/`): cada dato personal con qué es, de quién, para qué se usa, base de licitud, en qué sistema está, qué roles lo ven, si es sensible, su nivel de acceso (común, caso reservado, entrega a terceros) y si puede procesarse con IA. Un caso reservado nunca se marca como apto para IA.
 - **Solicitudes de derechos** (`/privacidad/solicitudes/`): acceso, rectificación, supresión, oposición, portabilidad y bloqueo temporal. Estados: recibida, en revisión, prorrogada y respondida (acogida, acogida en parte o denegada). Cada cambio queda en el historial y una solicitud respondida no se reabre.
 - **Plazos** (`privacidad/plazos.py`), según el art. 11 de la Ley 19.628 modificada por la Ley 21.719: 30 días corridos desde el ingreso, prorrogables una sola vez por 30 días corridos con motivo; el bloqueo temporal se responde en 2 días hábiles y no se prorroga. Los días hábiles excluyen fines de semana y los feriados cargados en el admin.
+- **Trazabilidad**: cada cambio de una solicitud queda en el historial con la persona que lo hizo, incluidas las correcciones desde el admin. Una solicitud respondida no se edita ni se borra, tampoco como superusuario. Denegar, en todo o en parte, exige motivo. Las cuentas con historial se desactivan, no se borran.
 - **Permisos por rol**: grupos de Django (encargado de datos, revisor de solicitudes, consulta) definen qué puede hacer cada persona; los datos sensibles y casos reservados solo los ven los roles listados en «quién lo ve» o quien tiene permiso para ver todos. La matriz vigente está en `/privacidad/permisos/` y se ajusta en el admin. Detalle y supuestos por validar en [privacidad/PERMISOS.md](privacidad/PERMISOS.md).
 - Las pantallas piden sesión (`/cuenta/ingresar/`). Para revisar con datos ficticios:
 
@@ -63,10 +64,16 @@ python manage.py runserver
 
 Los sistemas, roles y datos de la carga ficticia son genéricos y se reemplazan por los reales al terminar el levantamiento con SERT.
 
+## Ingreso
+
+- **Límite de intentos:** cinco claves malas bloquean al usuario por 15 minutos, en el login propio y en el del admin. Para desbloquear antes: `python manage.py axes_reset_username <usuario>`.
+- **Segundo factor:** fuera de `DJANGO_DEBUG=1` toda cuenta debe registrar una aplicación de códigos en su primer ingreso. Si alguien pierde su teléfono, un superusuario borra su «TOTP device» en el admin y la persona lo registra de nuevo. `NOTA_SEGUNDO_FACTOR=0` lo apaga; solo se usa en la demo, porque sus cuentas son compartidas.
+- **HTTPS:** fuera de `DJANGO_DEBUG=1` la app redirige todo a HTTPS, salvo `/salud/`. El balanceador debe enviar `X-Forwarded-Proto`; si no, el sitio entra en un ciclo de redirecciones.
+
 ## Pendientes
 
 - Infraestructura como código en AWS (RDS, S3 con KMS, Textract, Bedrock).
-- Autenticación centralizada (SSO) y recuperación de clave.
+- Autenticación centralizada (SSO), recuperación de clave y códigos de respaldo del segundo factor.
 - Privacidad: validar la matriz de permisos con SERT, brechas de seguridad y bóveda de datos sensibles.
 
 ## Demo publicada (Render)

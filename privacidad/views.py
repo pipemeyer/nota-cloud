@@ -105,7 +105,9 @@ def solicitud_detalle(request, pk):
         form = CambioEstadoForm(request.POST or None, solicitud=solicitud)
         if request.method == "POST" and form.is_valid():
             try:
-                solicitud.cambiar_estado(form.cleaned_data["estado"], form.cleaned_data["nota"])
+                solicitud.cambiar_estado(
+                    form.cleaned_data["estado"], form.cleaned_data["nota"], usuario=request.user,
+                )
             except ValidationError as error:
                 form.add_error(None, error)
             else:
@@ -117,7 +119,7 @@ def solicitud_detalle(request, pk):
         "solicitud": solicitud,
         "datos": datos,
         "datos_ocultos": involucrados.count() - datos.count(),
-        "eventos": solicitud.eventos.all(),
+        "eventos": solicitud.eventos.select_related("usuario"),
         "form": form,
         "puede_gestionar": puede_gestionar,
     })

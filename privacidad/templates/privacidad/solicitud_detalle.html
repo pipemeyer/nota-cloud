@@ -52,7 +52,7 @@
 <div class="panel">
   <ol class="historial">
   {% for e in eventos %}
-    <li><b>{{ e.get_estado_display }}</b> · {{ e.fecha|date:"d-m-Y H:i" }}{% if e.nota %}<br>{{ e.nota }}{% endif %}</li>
+    <li><b>{{ e.get_estado_display }}</b> · {{ e.fecha|date:"d-m-Y H:i" }} · {% if e.usuario %}{{ e.usuario.get_username }}{% else %}Sin usuario registrado{% endif %}{% if e.nota %}<br>{{ e.nota }}{% endif %}</li>
   {% endfor %}
   </ol>
 </div>

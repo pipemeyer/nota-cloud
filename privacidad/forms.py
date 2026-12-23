@@ -7,7 +7,7 @@ class CambioEstadoForm(forms.Form):
     estado = forms.ChoiceField(label="Nuevo estado")
     nota = forms.CharField(
         label="Nota", required=False, widget=forms.Textarea(attrs={"rows": 3}),
-        help_text="Obligatoria para prorrogar. Al responder, queda como respuesta.",
+        help_text="Obligatoria para prorrogar, denegar o acoger en parte. Al responder, queda como respuesta.",
     )
 
     def __init__(self, *args, solicitud: Solicitud, **kwargs):

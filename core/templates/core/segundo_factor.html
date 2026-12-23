@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Segundo factor{% endblock %}
+{% block cuerpo %}
+<div class="login">
+  <img class="logo-login" src="{% if brand.logo_url %}{{ brand.logo_url }}{% else %}{% static 'core/logo.svg' %}{% endif %}" alt="">
+  <h1>{% if registrando %}Activa tu segundo factor{% else %}Verifica tu ingreso{% endif %}</h1>
+  {% if registrando %}
+  <p class="muted">Escanea este código con una aplicación como Google Authenticator o Microsoft Authenticator. Después escribe el código que te muestre.</p>
+  <div class="qr" role="img" aria-label="Código QR para registrar la aplicación">{{ qr }}</div>
+  <p class="muted clave-manual">Si no puedes escanearlo, escribe esta clave en la aplicación:<br><code>{{ clave_manual }}</code></p>
+  {% else %}
+  <p class="muted" style="margin-bottom:18px">Escribe el código que muestra tu aplicación.</p>
+  {% endif %}
+  <form method="post">{% csrf_token %}
+    {{ form.codigo.label_tag }}
+    {{ form.codigo }}
+    <div class="err" role="alert">{% for error in form.codigo.errors %}{{ error }}{% endfor %}</div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="primary" style="width:100%">Continuar</button>
+  </form>
+  <form method="post" action="{% url 'salir' %}">{% csrf_token %}<button type="submit" class="quiet" style="width:100%;margin-top:10px">Salir</button></form>
+</div>
+{% endblock %}

@@ -2,3 +2,6 @@ Django>=5.0,<6.0
 psycopg[binary]>=3.1
 gunicorn>=22.0
 whitenoise>=6.6
+django-axes>=9.1,<10
+django-otp>=1.8,<2
+qrcode>=8.0,<9
