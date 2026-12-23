@@ -6,18 +6,21 @@ var MODULOS = [
     flujo:[
       {paso:"Solicitud", rol:"Director", nota:"Solicita la contratación."},
       {paso:"Autorización", rol:"Directorio (Académica y Financiera)", nota:"Autoriza la contratación."},
-      {paso:"Ficha", rol:"Por definir", nota:"Cinco documentos. Revisar datos personales (Ley 21.719)."},
-      {paso:"Validación", rol:"Abogado", nota:"Valida la ficha antes del contrato."},
-      {paso:"Contrato", rol:"Por definir", nota:"Se genera desde modelo."}
+      {paso:"Ficha", rol:"Persona seleccionada", nota:"Cinco documentos. Revisar datos personales (Ley 21.719)."},
+      {paso:"Validación", rol:"Director, área laboral y abogado", nota:"El director aprueba la ficha, el área laboral revisa los archivos y el abogado valida antes del contrato."},
+      {paso:"Contrato", rol:"Abogado", nota:"Se genera desde modelo y se carga firmado."}
     ],
     roles_lista:["Director","Directorio (Académica y Financiera)","Abogado","Área laboral central","Trabajador"],
     matriz:{
+      titulo:"Matriz de roles y funciones (propuesta por validar)", texto:true,
+      nota:"Según la propuesta del 2 de diciembre. «Por definir» marca lo que la propuesta no aclara.",
       columnas:["Director","Directorio","Abogado","Área laboral","Trabajador"],
       filas:[
-        {funcion:"Solicitar contratación", celdas:["Solicita","—","—","—","—"]},
-        {funcion:"Autorizar contratación", celdas:["—","Autoriza","—","—","—"]},
-        {funcion:"Validar ficha", celdas:["—","—","Valida","—","—"]},
-        {funcion:"Ajuste de remuneración en anexos", celdas:["—","Autoriza","—","—","—"]}
+        {funcion:"Solicitar contratación", celdas:["Solicita","No participa","No participa","No participa","No participa"]},
+        {funcion:"Autorizar contratación", celdas:["No participa","Autoriza","No participa","No participa","No participa"]},
+        {funcion:"Completar y validar ficha", celdas:["Aprueba","No participa","Valida","Revisa archivos","Completa y adjunta"]},
+        {funcion:"Elaborar y firmar contrato", celdas:["No participa","Por definir","Elabora y carga firmado","No participa","Firma"]},
+        {funcion:"Ajuste de remuneración en anexos", celdas:["Solicita","Autoriza","Elabora el anexo","Por definir","Firma"]}
       ]
     },
     debe:[
@@ -29,8 +32,8 @@ var MODULOS = [
       "Fiscalización: requerimientos de la Dirección del Trabajo y de la Superintendencia de Educación."
     ],
     pendientes:[
-      "Matriz de permisos por rol: completar las celdas en «—».",
-      "Quién completa la ficha y quién genera el contrato.",
+      "Matriz de roles: confirmar lo que plantea la propuesta y completar las celdas «Por definir».",
+      "Confirmar que la persona seleccionada completa la ficha y que el abogado genera el contrato.",
       "Revisar qué datos personales pide la ficha (Ley 21.719).",
       "Vía ágil para reemplazos.",
       "Convivencia con Buk."
@@ -100,7 +103,7 @@ var MODULOS = [
       "Salidas para SAE y SIGE (matrícula, situación final) con constancia de cada carga. Los trámites oficiales siguen en esos sistemas."
     ],
     pendientes:[
-      "Confirmar roles de Ricardo Rosales y Miguel Vilches. La versión del 21 de diciembre tampoco los menciona.",
+      "Confirmar dos roles que la propuesta no menciona.",
       "Validar la tabla de perfiles: qué directores tienen acceso financiero y quién otorga los permisos.",
       "Datos sensibles: código de etnia en la ficha, antecedentes económicos, salud o discapacidad en becas, e informes de acompañamiento. Definir quién los ve.",
       "Régimen por colegio y año: en cuáles se habilita el cobro de financiamiento compartido. En los gratuitos queda deshabilitado.",
@@ -183,11 +186,50 @@ var MODULOS = [
     prototipo:false
   },
   {
-    id:"fiscalizacion", nombre:"Fiscalización", estado:"Propuesta recibida, en revisión", clase:"warn",
-    resumen:"Respuesta y defensa frente a requerimientos de fiscalización.",
-    roles:"Por definir.",
-    debe:["Detalle pendiente: el archivo de la propuesta aún no está revisado."],
-    pendientes:["Revisar la propuesta recibida el 4 de diciembre."],
+    id:"fiscalizacion", nombre:"Fiscalización y defensa", estado:"Propuesta detallada", clase:"ok",
+    resumen:"Requerimientos de la Superintendencia de Educación y de la Dirección del Trabajo, defensa jurídica, cumplimiento y prevención.",
+    roles:"Director, encargado de convivencia, equipo de apoyo, área laboral, área jurídica, finanzas y Directorio.",
+    flujo_titulo:"Procesos y responsables",
+    flujo:[
+      {paso:"Fiscalización Supereduc", rol:"Director, convivencia y Jurídica", nota:"Registrar el oficio, reunir antecedentes, responder, recibir la visita y subsanar hallazgos."},
+      {paso:"Defensa ante Supereduc", rol:"Área jurídica y director", nota:"Cargos, calendario validado, descargos, resolución regional, reclamaciones y fallos."},
+      {paso:"Fiscalización laboral (DT)", rol:"Área laboral, director y Jurídica", nota:"Requerimiento, antecedentes laborales, acta, vía de defensa y seguimiento."},
+      {paso:"Cumplimiento y prevención", rol:"Directorio, finanzas, Jurídica y director", nota:"Medidas, sanciones y pagos, costos por caso y acciones de mejora."}
+    ],
+    matriz:{
+      titulo:"Quién hace qué (propuesta por validar)", encabezado:"Perfil", texto:true,
+      nota:"La aprobación interna no acredita la presentación: el caso queda presentado solo al adjuntar el comprobante oficial.",
+      columnas:["Supereduc","Dirección del Trabajo","Cumplimiento"],
+      filas:[
+        {funcion:"Director", celdas:["Registra el oficio, asigna y aprueba la respuesta","Registra la inspección con el área laboral","Ejecuta medidas y acciones de mejora"]},
+        {funcion:"Convivencia y equipo de apoyo", celdas:["Aportan antecedentes y corrigen hallazgos","Sin tareas en la propuesta","Refuerzan protocolos"]},
+        {funcion:"Área laboral", celdas:["Sin tareas en la propuesta","Reúne antecedentes y prepara la entrega","Corrige observaciones laborales"]},
+        {funcion:"Área jurídica", celdas:["Valida plazos y respuestas, y conduce la defensa","Valida plazos y define la vía de defensa","Valida el estado de cada sanción"]},
+        {funcion:"Finanzas", celdas:["Sin tareas en la propuesta","Sin tareas en la propuesta","Programa pagos y registra comprobantes"]},
+        {funcion:"Directorio", celdas:["Por definir","Por definir","Ve resultados y costos por colegio. Acceso al detalle de cada caso por definir"]}
+      ]
+    },
+    debe:[
+      "Panel del director: casos en curso ante ambas autoridades, próximos vencimientos, subsanaciones abiertas y defensas activas.",
+      "Registro del requerimiento con oficio, medio y fecha de recepción, responsable y suplente. Jurídica valida la notificación y el vencimiento.",
+      "Prórrogas: pedirla no cambia el plazo. El vencimiento se mueve solo cuando consta que fue concedida.",
+      "Solicitudes internas de antecedentes con responsable y estado. Se entrega solo lo requerido, con revisión de datos de terceros.",
+      "Respuesta con anexos, versiones y aprobación. La presentación se hace en el canal oficial y aquí queda el comprobante.",
+      "Constancia de visita y entrega: qué se revisó o entregó, a quién y cuándo. No reemplaza el acta oficial.",
+      "Subsanación: cada hallazgo con medida, responsable, plazo y evidencia. El caso se cierra solo con un documento oficial.",
+      "Defensa ante Supereduc: cada cargo unido a su respaldo, borrador de descargos, resolución, reclamaciones y seguimiento en las Cortes, sin duplicar el expediente original.",
+      "Fiscalización laboral: antecedentes vinculados desde la carpeta laboral, solo por las personas y los períodos requeridos, y escrito en PDF para Mi DT.",
+      "Cumplimiento: medidas, multas y pagos ligados a la resolución, con enlace a contabilidad y pagos.",
+      "Prevención: conflictos, resultados y costos por colegio, y acciones de mejora con evidencia."
+    ],
+    pendientes:[
+      "Validar con Jurídica los plazos y las vías que cita la propuesta: descargos y reclamaciones ante Supereduc (Ley 20.529) y reconsideración de multas de la DT.",
+      "Quién reemplaza al director y a los responsables en vacaciones, para no perder plazos.",
+      "Datos sensibles (Ley 21.719): quién ve los antecedentes de estudiantes, los de salud y la identidad de un denunciante.",
+      "Relación con Convivencia educativa: esa propuesta también arma un expediente para la Superintendencia. Definir dónde vive.",
+      "Relación con Plataforma laboral, que también incluye requerimientos de la DT y de la Superintendencia.",
+      "Qué ve el Directorio: solo cifras por colegio o también el detalle de cada caso."
+    ],
     prototipo:false
   }
 ];
