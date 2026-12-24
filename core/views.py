@@ -56,12 +56,12 @@ def segundo_factor(request):
     if not settings.SEGUNDO_FACTOR or request.user.is_verified():
         return redirect(destino)
 
-    dispositivo = TOTPDevice.objects.filter(user=request.user, confirmed=True).first()
-    registrando = dispositivo is None
-    if registrando:
-        with transaction.atomic():
-            # Dos pestañas a la vez no deben crear dos dispositivos.
-            get_user_model().objects.select_for_update().get(pk=request.user.pk)
+    with transaction.atomic():
+        # Dos pestañas a la vez no deben registrar dos dispositivos.
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        dispositivo = TOTPDevice.objects.filter(user=request.user, confirmed=True).first()
+        registrando = dispositivo is None
+        if registrando:
             dispositivo, _ = TOTPDevice.objects.get_or_create(
                 user=request.user, confirmed=False, defaults={"name": "Aplicación de códigos"},
             )

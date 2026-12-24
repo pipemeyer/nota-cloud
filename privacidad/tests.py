@@ -329,8 +329,8 @@ class SolicitudAdminTests(PermisosBase):
                 respuesta = self.client.post(reverse("admin:privacidad_solicitud_changelist"), {
                     "action": "delete_selected", "_selected_action": s.pk, "post": "yes",
                 })
-                if usuario == superusuario:  # el encargado ni siquiera tiene la acción
-                    self.assertEqual(respuesta.status_code, 403)
+                # El encargado ni siquiera tiene la acción: el listado se vuelve a mostrar sin hacer nada.
+                self.assertEqual(respuesta.status_code, 403 if usuario == superusuario else 200)
                 s.refresh_from_db()
                 self.assertNotEqual(s.titular_nombre, "Cambiado")
 
