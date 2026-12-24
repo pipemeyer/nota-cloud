@@ -20,6 +20,7 @@ Clientes previstos: Corporación Educacional El Bosque y SERT Chile. SERT es el 
 nota/              configuración del proyecto (settings, urls, wsgi)
 core/              app base: salud del servicio, marca y plantilla base
 privacidad/        inventario de datos personales y solicitudes de derechos
+avisos/            avisos a usuarios, en la app y por correo
 config/instalaciones/   plantillas de variables por instalación (sin secretos)
 requirements.txt
 manage.py
@@ -63,6 +64,17 @@ python manage.py runserver
 ```
 
 Los sistemas, roles y datos de la carga ficticia son genéricos y se reemplazan por los reales al terminar el levantamiento con SERT.
+
+## Avisos
+
+Cada persona ve sus avisos en `/avisos/`, con la cantidad sin leer en el menú. Los de plazos y solicitudes nuevas salen además por correo.
+
+- **Qué se avisa y a quién** en privacidad: ver la tabla de [privacidad/avisos.py](privacidad/avisos.py). También se avisa a quien se le bloquea la cuenta por claves incorrectas.
+- **Sin datos personales:** el aviso lleva solo el folio, la fecha y un enlace. Quien lo abre debe iniciar sesión.
+- **Tarea programada:** `python manage.py procesar_avisos` revisa los plazos y manda los correos. Hay que programarla cada 10 minutos en cada instalación; sin ella no hay avisos de plazos ni correos. Repetirla no duplica avisos.
+- **Correo:** se activa con las variables `NOTA_CORREO_*` y `NOTA_URL_PUBLICA` (SMTP de Amazon SES, con el dominio del cliente verificado). Sin `NOTA_CORREO_HOST` los avisos quedan solo en la app, como en la demo. Un correo que falla se reintenta por 24 horas; los fallidos se ven en el admin.
+- **Cada cuenta necesita su correo** en el admin. Sin él, la persona solo ve los avisos en la app.
+- **Otro módulo** agrega los suyos con `avisos.servicio.avisar` y, si tiene plazos, escuchando la señal `revisar_plazos`.
 
 ## Ingreso
 

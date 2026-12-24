@@ -13,7 +13,7 @@ from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from . import plazos
+from . import avisos, plazos
 
 
 class Feriado(models.Model):
@@ -344,6 +344,7 @@ class Solicitud(models.Model):
         self.estado = nuevo
         self.save()
         EventoSolicitud.objects.create(solicitud=self, estado=nuevo, nota=nota, usuario=usuario)
+        avisos.solicitud_movida(self, usuario)
 
 
 class EventoSolicitud(models.Model):

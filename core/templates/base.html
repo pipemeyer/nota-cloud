@@ -14,7 +14,8 @@
   <aside class="side">
     <a class="marca" href="{% url 'inicio' %}"><img src="{% if brand.logo_url %}{{ brand.logo_url }}{% else %}{% static 'core/logo.svg' %}{% endif %}" alt="">{{ brand.name }}</a>
     <nav>
-      {% url 'privacidad:inventario' as url_inventario %}{% url 'privacidad:solicitudes' as url_solicitudes %}{% url 'privacidad:matriz_permisos' as url_permisos %}
+      {% url 'privacidad:inventario' as url_inventario %}{% url 'privacidad:solicitudes' as url_solicitudes %}{% url 'privacidad:matriz_permisos' as url_permisos %}{% url 'avisos:lista' as url_avisos %}
+      <a href="{{ url_avisos }}"{% if request.path == url_avisos %} class="active"{% endif %}>Avisos{% if avisos_sin_leer %} <span class="contador">{{ avisos_sin_leer }}<span class="solo-lector"> sin leer</span></span>{% endif %}</a>
       <div class="grupo">Privacidad de datos</div>
       {% if perms.privacidad.view_datopersonal %}<a href="{{ url_inventario }}"{% if request.path|slice:":22" == url_inventario %} class="active"{% endif %}>Inventario de datos</a>{% endif %}
       {% if perms.privacidad.view_solicitud %}<a href="{{ url_solicitudes }}"{% if request.path|slice:":24" == url_solicitudes %} class="active"{% endif %}>Solicitudes de derechos</a>{% endif %}

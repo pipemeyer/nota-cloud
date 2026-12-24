@@ -21,6 +21,8 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
+from avisos.models import Aviso
+from privacidad import avisos
 from privacidad.permisos import asegurar_roles
 from privacidad.models import (
     DatoPersonal, EventoSolicitud, Feriado, Rol, Sistema, Solicitud,
@@ -111,6 +113,7 @@ class Command(BaseCommand):
     def handle(self, *args, borrar=False, usuarios_demo=False, **options):
         asegurar_roles()
         if borrar:
+            Aviso.objects.filter(clave__startswith="privacidad:").delete()
             EventoSolicitud.objects.all().delete()
             Solicitud.objects.all().delete()
             DatoPersonal.objects.all().delete()
@@ -139,6 +142,10 @@ class Command(BaseCommand):
             )
             dato.roles_con_acceso.set([roles[r] for r in con_acceso])
             datos.append(dato)
+
+        # Antes de las solicitudes, para que las cuentas demo reciban sus avisos.
+        if usuarios_demo:
+            self._crear_usuarios_demo(roles)
 
         hoy = timezone.localdate()
         D, E = Solicitud.Derecho, Solicitud.Estado
@@ -173,14 +180,15 @@ class Command(BaseCommand):
                 fecha_ingreso=ingreso,
             )
             solicitud.datos.set([datos[i] for i in indices])
+            if atras < 5:  # las antiguas ya no son novedad
+                avisos.solicitud_nueva(solicitud)
             for estado, nota, dias in pasos:
                 solicitud.cambiar_estado(estado, nota, fecha=ingreso + timedelta(days=dias))
+        avisos.revisar_plazos()
 
         self.stdout.write(self.style.SUCCESS(
             f"Cargados {len(sistemas)} sistemas, {len(roles)} roles, {len(datos)} datos y {len(casos)} solicitudes ficticias."
         ))
-        if usuarios_demo:
-            self._crear_usuarios_demo(roles)
 
     def _crear_usuarios_demo(self, roles):
         User = get_user_model()

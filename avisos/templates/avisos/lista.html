@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Avisos{% endblock %}
+{% block contenido %}
+<h1>Avisos</h1>
+<p class="bajada">Lo que ha pasado en las tareas que te corresponden.</p>
+{% if avisos_sin_leer %}
+<form method="post" action="{% url 'avisos:leer_todos' %}" class="leer-todos">{% csrf_token %}<button type="submit">Marcar todos como leídos</button></form>
+{% endif %}
+<ul class="avisos">
+  {% for a in pagina %}
+  <li{% if not a.leido %} class="sin-leer"{% endif %}><a href="{{ a.get_absolute_url }}">
+    <strong>{{ a.titulo }}</strong>{% if not a.leido %} <span class="etiqueta por_vencer">sin leer</span>{% endif %}
+    <span class="texto">{{ a.texto }}</span>
+    <span class="muted">{{ a.creado|date:"d-m-Y H:i" }}</span>
+  </a></li>
+  {% empty %}
+  <li class="muted">No tienes avisos.</li>
+  {% endfor %}
+</ul>
+{% if pagina.has_other_pages %}
+<p class="muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+  {% if pagina.has_previous %}· <a href="?pagina={{ pagina.previous_page_number }}">Más nuevos</a>{% endif %}
+  {% if pagina.has_next %}· <a href="?pagina={{ pagina.next_page_number }}">Más antiguos</a>{% endif %}</p>
+{% endif %}
+{% endblock %}

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -7,7 +7,9 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from . import permisos, plazos
+from avisos.models import Aviso
+
+from . import avisos, permisos, plazos
 from .models import DatoPersonal, EventoSolicitud, Feriado, Rol, Sistema, Solicitud
 
 
@@ -334,6 +336,84 @@ class SolicitudAdminTests(PermisosBase):
                 s.refresh_from_db()
                 self.assertNotEqual(s.titular_nombre, "Cambiado")
 
+    def test_ingreso_avisa_a_quien_puede_gestionar_los_datos(self):
+        # Los datos se guardan después de la solicitud: el aviso debe esperarlos.
+        Aviso.objects.all().delete()
+        self.client.post(reverse("admin:privacidad_solicitud_add"), self.formulario(datos=[self.examenes.pk]))
+        self.assertFalse(Aviso.objects.exists())  # el revisor no ve ese dato y el encargado la ingresó
+        self.client.post(reverse("admin:privacidad_solicitud_add"), self.formulario(datos=[self.comun.pk]))
+        self.assertEqual(Aviso.objects.get().usuario, self.revisor)
+
+
+class AvisosTests(PermisosBase):
+    def setUp(self):
+        Solicitud.objects.all().delete()
+        self.solicitud = Solicitud.objects.create(
+            derecho="acceso", titular_nombre="Titular Ficticio", titular_contacto="t@ejemplo.invalid",
+            canal="correo", detalle="Prueba reservada", fecha_ingreso=date(2026, 12, 1),
+        )  # vence el 31-12-2026
+
+    def titulos(self, usuario):
+        return list(Aviso.objects.filter(usuario=usuario).order_by("pk").values_list("titulo", flat=True))
+
+    def test_avisa_a_los_5_dias_al_dia_1_y_al_vencer_sin_repetir(self):
+        limite = self.solicitud.fecha_limite
+        cantidades = []
+        for faltan in [6, 5, 4, 2, 1, 0, -1, -2]:
+            avisos.revisar_plazos(hoy=limite - timedelta(days=faltan))
+            cantidades.append(len(self.titulos(self.revisor)))
+        self.assertEqual(cantidades, [0, 1, 1, 1, 2, 2, 3, 3])
+        self.assertEqual(len(self.titulos(self.encargado)), 3)
+        self.assertEqual(self.titulos(self.consulta), [])
+
+    def test_prorroga_vuelve_a_avisar_por_el_plazo_nuevo(self):
+        avisos.revisar_plazos(hoy=self.solicitud.fecha_limite)
+        self.solicitud.cambiar_estado("en_revision")
+        self.solicitud.cambiar_estado("prorrogada", "Motivo")
+        avisos.revisar_plazos(hoy=self.solicitud.fecha_limite)
+        self.assertEqual(len(self.titulos(self.revisor)), 2)
+
+    def test_respondida_no_avisa_plazos(self):
+        self.solicitud.cambiar_estado("acogida", "Listo")
+        avisos.revisar_plazos(hoy=date(2027, 6, 1))
+        self.assertEqual(self.titulos(self.revisor), [])
+
+    def test_bloqueo_no_repite_el_aviso_al_entrar(self):
+        s = Solicitud.objects.create(
+            derecho="bloqueo", titular_nombre="Otro Ficticio", titular_contacto="o@ejemplo.invalid",
+            canal="correo", detalle="Prueba", fecha_ingreso=date(2026, 12, 1),
+        )  # vence el 3
+        avisos.solicitud_nueva(s)
+        avisos.revisar_plazos(hoy=date(2026, 12, 1))
+        self.assertEqual(self.titulos(self.revisor), ["Entró una solicitud urgente"])
+        avisos.revisar_plazos(hoy=date(2026, 12, 2))
+        self.assertEqual(len(self.titulos(self.revisor)), 2)
+
+    def test_no_avisa_a_quien_no_puede_gestionarla(self):
+        self.solicitud.datos.set([self.examenes])
+        avisos.revisar_plazos(hoy=self.solicitud.fecha_limite)
+        self.assertEqual(self.titulos(self.revisor), [])
+        self.assertEqual(len(self.titulos(self.encargado)), 1)
+
+    def test_respuesta_se_avisa_al_encargado_salvo_que_la_haya_dado(self):
+        self.solicitud.cambiar_estado("en_revision", usuario=self.revisor)
+        self.assertEqual(self.titulos(self.encargado), [])
+        self.solicitud.cambiar_estado("prorrogada", "Motivo", usuario=self.encargado)
+        self.assertEqual(self.titulos(self.encargado), [])
+        self.solicitud.cambiar_estado("acogida", "Listo", usuario=self.revisor)
+        self.assertEqual(self.titulos(self.encargado), ["Se respondió una solicitud"])
+        self.assertEqual(self.titulos(self.revisor), [])
+
+    def test_ningun_aviso_lleva_datos_del_titular(self):
+        avisos.solicitud_nueva(self.solicitud)
+        for faltan in [5, 1, -1]:
+            avisos.revisar_plazos(hoy=self.solicitud.fecha_limite - timedelta(days=faltan))
+        self.solicitud.cambiar_estado("denegada", "Motivo privado")
+        self.assertEqual(Aviso.objects.filter(usuario=self.encargado).count(), 5)
+        for aviso in Aviso.objects.all():
+            for reservado in ["Ficticio", "ejemplo.invalid", "reservada", "privado", "acceso"]:
+                self.assertNotIn(reservado, f"{aviso.titulo} {aviso.texto}")
+
 
 class UsuariosDemoTests(TestCase):
     def test_crea_cuentas_por_grupo(self):
@@ -342,3 +422,8 @@ class UsuariosDemoTests(TestCase):
         self.assertTrue(revisor.groups.filter(name="Revisor de solicitudes").exists())
         self.assertTrue(revisor.roles_privacidad.filter(nombre="Personas").exists())
         self.assertTrue(get_user_model().objects.get(username="demo.encargado").is_staff)
+        # La demo parte con avisos, y recargarla no los acumula.
+        cantidad = Aviso.objects.filter(usuario=revisor).count()
+        self.assertGreater(cantidad, 0)
+        call_command("cargar_datos_ficticios", "--borrar", "--usuarios-demo", stdout=open("/dev/null", "w"))
+        self.assertEqual(Aviso.objects.filter(usuario=revisor).count(), cantidad)

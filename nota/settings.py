@@ -6,6 +6,7 @@ viene de variables de entorno. No escribir nombres de clientes en este archivo.
 
 import os
 from datetime import timedelta
+from email.utils import formataddr
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -49,6 +50,7 @@ INSTALLED_APPS = [
     "django_otp",
     "django_otp.plugins.otp_totp",
     "core",
+    "avisos",
     "privacidad",
 ]
 
@@ -84,6 +86,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.brand",
+                "avisos.context_processors.avisos",
             ],
         },
     },
@@ -151,6 +154,20 @@ BRAND = {
     "primary_color": env("NOTA_BRAND_COLOR", "#185FA5"),
     "logo_url": env("NOTA_BRAND_LOGO_URL", ""),
 }
+
+# Correo de los avisos, por SMTP (en AWS, el de Amazon SES). Sin NOTA_CORREO_HOST
+# no se manda nada y los avisos quedan solo dentro de la app.
+CORREO_ACTIVO = bool(os.environ.get("NOTA_CORREO_HOST"))
+if CORREO_ACTIVO:
+    EMAIL_HOST = env("NOTA_CORREO_HOST")
+    EMAIL_PORT = int(env("NOTA_CORREO_PUERTO", "587"))
+    EMAIL_HOST_USER = env("NOTA_CORREO_USUARIO")
+    EMAIL_HOST_PASSWORD = env("NOTA_CORREO_CLAVE")
+    EMAIL_USE_TLS = True
+    EMAIL_TIMEOUT = 10
+    DEFAULT_FROM_EMAIL = formataddr((BRAND["name"], env("NOTA_CORREO_REMITENTE")))
+    # Dirección del sitio para los enlaces del correo, por ejemplo https://nota.ejemplo.cl
+    URL_PUBLICA = env("NOTA_URL_PUBLICA").rstrip("/")
 
 # Límite de intentos de clave, por usuario: detrás de un balanceador la IP no es
 # confiable. Vale para el login propio y el del admin.
