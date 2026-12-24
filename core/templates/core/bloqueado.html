@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Ingreso bloqueado{% endblock %}
+{% block cuerpo %}
+<div class="login">
+  <img class="logo-login" src="{% if brand.logo_url %}{{ brand.logo_url }}{% else %}{% static 'core/logo.svg' %}{% endif %}" alt="">
+  <h1>Ingreso bloqueado</h1>
+  <p class="muted" style="margin-bottom:18px">Hubo demasiados intentos con una clave incorrecta. Espera 15 minutos y vuelve a intentar.</p>
+  <a href="{% url 'ingresar' %}">Volver al ingreso</a>
+</div>
+{% endblock %}

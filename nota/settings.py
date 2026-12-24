@@ -5,6 +5,7 @@ viene de variables de entorno. No escribir nombres de clientes en este archivo.
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -44,6 +45,9 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "axes",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
     "core",
     "privacidad",
 ]
@@ -55,8 +59,16 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_otp.middleware.OTPMiddleware",
+    "core.middleware.SegundoFactorMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "axes.middleware.AxesMiddleware",  # siempre al final
+]
+
+AUTHENTICATION_BACKENDS = [
+    "axes.backends.AxesStandaloneBackend",  # siempre primero: corta si hay bloqueo
+    "django.contrib.auth.backends.ModelBackend",
 ]
 
 ROOT_URLCONF = "nota.urls"
@@ -140,6 +152,29 @@ BRAND = {
     "logo_url": env("NOTA_BRAND_LOGO_URL", ""),
 }
 
+# Límite de intentos de clave, por usuario: detrás de un balanceador la IP no es
+# confiable. Vale para el login propio y el del admin.
+AXES_ENABLED = env("NOTA_LIMITE_INTENTOS", "1") == "1"
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = ["username"]
+SILENCED_SYSTEM_CHECKS = ["axes.W006"]  # pide sumar la IP; ver el motivo arriba
+AXES_RESET_ON_SUCCESS = True
+# Insistir durante el bloqueo no lo alarga.
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
+AXES_LOCKOUT_TEMPLATE = "core/bloqueado.html"
+
+# Segundo factor (aplicación de códigos) obligatorio para todas las cuentas,
+# salvo en desarrollo o donde se apague a propósito (la demo de cuentas compartidas).
+SEGUNDO_FACTOR = env("NOTA_SEGUNDO_FACTOR", "0" if DEBUG else "1") == "1"
+OTP_TOTP_ISSUER = BRAND["name"]
+OTP_ADMIN_HIDE_SENSITIVE_DATA = True
+
+# HTTPS obligatorio fuera de desarrollo. El balanceador debe enviar
+# X-Forwarded-Proto; el chequeo de salud interno queda exento.
+SECURE_SSL_REDIRECT = not DEBUG
+SECURE_REDIRECT_EXEMPT = [r"^salud/$"]
+SECURE_HSTS_SECONDS = 0 if DEBUG else 60 * 60 * 24 * 30
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG

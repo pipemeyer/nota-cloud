@@ -93,3 +93,9 @@ dd{margin:0}
 .volver{display:inline-block;margin-bottom:12px;color:var(--muted);font-size:13px;text-decoration:none}
 ol.historial{padding-left:18px;margin:0;font-size:14px}
 ol.historial li{margin-bottom:8px}
+
+.qr{background:#fff;border-radius:8px;padding:8px;margin:14px auto;width:200px}
+.qr svg{display:block;width:100%;height:auto}
+.clave-manual{font-size:12.5px;margin-bottom:14px}
+.clave-manual code{overflow-wrap:anywhere}
+.login button.quiet{background:none;color:var(--text)}

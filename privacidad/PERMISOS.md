@@ -51,7 +51,7 @@ Acceso al admin: además del grupo, la cuenta debe tener «es staff». Las perso
 4. **Las solicitudes no se ocultan por dato.** Quien ve solicitudes ve todas, con el nombre y contacto del titular; solo se ocultan los datos restringidos que involucran. Si los casos reservados (por ejemplo, denuncias) deben ocultar la solicitud completa, hay que agregarlo.
 5. **Consulta ve el nombre y contacto de los titulares.** Si debe ver solo plazos y cifras, se agrega un permiso para el contacto.
 6. **Ingreso de solicitudes solo por el encargado** desde el admin, mientras no exista el formulario para titulares.
-7. **Nadie borra solicitudes**, ni el encargado, para mantener la trazabilidad exigida por la ley.
+7. **Nadie borra solicitudes**, ni el encargado, y las respondidas tampoco se editan, para mantener la trazabilidad exigida por la ley.
 8. **Roles del inventario por área** (Personas, Finanzas, etc.) como en la carga ficticia; se reemplazan por los cargos reales tras el levantamiento.
 
 ## Revisión con datos ficticios

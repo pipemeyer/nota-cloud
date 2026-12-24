@@ -74,6 +74,28 @@ class SolicitudTests(TestCase):
             s.cambiar_estado(Solicitud.Estado.EN_REVISION)
         self.assertEqual(EventoSolicitud.objects.filter(solicitud=s).count(), 2)
 
+    def test_respuesta_simultanea_no_pisa_la_primera(self):
+        s = self.crear()
+        otra_pantalla = Solicitud.objects.get(pk=s.pk)
+        s.cambiar_estado(Solicitud.Estado.ACOGIDA, "Primera respuesta")
+        with self.assertRaises(ValidationError):
+            otra_pantalla.cambiar_estado(Solicitud.Estado.DENEGADA, "Segunda respuesta")
+        s.refresh_from_db()
+        self.assertEqual((s.estado, s.respuesta), (Solicitud.Estado.ACOGIDA, "Primera respuesta"))
+        self.assertEqual(s.eventos.count(), 2)
+
+    def test_denegar_exige_motivo(self):
+        for estado in [Solicitud.Estado.DENEGADA, Solicitud.Estado.ACOGIDA_PARCIAL]:
+            with self.subTest(estado=estado):
+                s = self.crear()
+                with self.assertRaises(ValidationError):
+                    s.cambiar_estado(estado, "  ")
+                s.refresh_from_db()
+                self.assertEqual(s.estado, Solicitud.Estado.RECIBIDA)
+                self.assertEqual(s.eventos.count(), 1)
+                s.cambiar_estado(estado, "Hay una obligación legal de conservarlos.")
+                self.assertEqual(s.respuesta, "Hay una obligación legal de conservarlos.")
+
     def test_semaforo(self):
         s = self.crear()  # vence el 31-12-2026
         self.assertEqual(s.semaforo(hoy=date(2026, 12, 10)), "en_plazo")
@@ -211,6 +233,17 @@ class PantallasTests(PermisosBase):
         self.assertRedirects(respuesta, s.get_absolute_url())
         s.refresh_from_db()
         self.assertEqual(s.estado, Solicitud.Estado.EN_REVISION)
+        self.assertEqual(s.eventos.last().usuario, self.revisor)
+        historial = self.client.get(s.get_absolute_url()).content.decode().split("<h2>Historial</h2>")[1]
+        self.assertIn("revisor", historial)
+
+    def test_denegar_sin_motivo_muestra_error(self):
+        s = Solicitud.objects.filter(estado=Solicitud.Estado.RECIBIDA).first()
+        self.client.force_login(self.encargado)
+        respuesta = self.client.post(s.get_absolute_url(), {"estado": "denegada", "nota": ""})
+        self.assertContains(respuesta, "hay que indicar el motivo")
+        s.refresh_from_db()
+        self.assertEqual(s.estado, Solicitud.Estado.RECIBIDA)
 
     def test_consulta_no_puede_cambiar_estado(self):
         s = Solicitud.objects.filter(estado=Solicitud.Estado.RECIBIDA).first()
@@ -248,6 +281,58 @@ class PantallasTests(PermisosBase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertNotContains(respuesta, "Licencias médicas")
         self.assertContains(respuesta, "Nombre y RUT")
+
+
+class SolicitudAdminTests(PermisosBase):
+    def setUp(self):
+        self.encargado.is_staff = True
+        self.encargado.save()
+        self.client.force_login(self.encargado)
+
+    def formulario(self, solicitud=None, **cambios):
+        eventos = list(solicitud.eventos.all()) if solicitud else []
+        datos = {
+            "derecho": "acceso", "titular_nombre": "Titular Ficticio", "titular_contacto": "t@ejemplo.invalid",
+            "canal": "correo", "detalle": "Prueba", "fecha_ingreso": "2026-12-01",
+            "initial-fecha_ingreso": "2026-12-01",
+            "eventos-TOTAL_FORMS": len(eventos), "eventos-INITIAL_FORMS": len(eventos),
+        }
+        for n, evento in enumerate(eventos):
+            datos[f"eventos-{n}-id"] = evento.pk
+            datos[f"eventos-{n}-solicitud"] = solicitud.pk
+        return {**datos, **cambios}
+
+    def url(self, solicitud, accion="change"):
+        return reverse(f"admin:privacidad_solicitud_{accion}", args=[solicitud.pk])
+
+    def test_ingreso_y_correccion_guardan_autor(self):
+        self.client.post(reverse("admin:privacidad_solicitud_add"), self.formulario())
+        s = Solicitud.objects.latest("pk")
+        self.assertEqual(s.eventos.get().usuario, self.encargado)
+        self.client.post(self.url(s), self.formulario(s, titular_nombre="Otro Ficticio"))
+        s.refresh_from_db()
+        self.assertEqual(s.titular_nombre, "Otro Ficticio")
+        evento = s.eventos.last()
+        self.assertEqual(evento.usuario, self.encargado)
+        self.assertEqual(evento.nota, "Datos corregidos: nombre del titular.")
+
+    def test_respondida_no_se_edita_ni_se_borra(self):
+        s = Solicitud.objects.filter(estado=Solicitud.Estado.ACOGIDA).first()
+        superusuario = get_user_model().objects.create_superuser("super", password="clave-de-prueba-123")
+        for usuario in [self.encargado, superusuario]:
+            with self.subTest(usuario=usuario.username):
+                self.client.force_login(usuario)
+                self.assertEqual(self.client.get(self.url(s)).status_code, 200)
+                respuesta = self.client.post(self.url(s), self.formulario(s, titular_nombre="Cambiado"))
+                self.assertEqual(respuesta.status_code, 403)
+                self.assertEqual(self.client.post(self.url(s, "delete"), {"post": "yes"}).status_code, 403)
+                respuesta = self.client.post(reverse("admin:privacidad_solicitud_changelist"), {
+                    "action": "delete_selected", "_selected_action": s.pk, "post": "yes",
+                })
+                # El encargado ni siquiera tiene la acción: el listado se vuelve a mostrar sin hacer nada.
+                self.assertEqual(respuesta.status_code, 403 if usuario == superusuario else 200)
+                s.refresh_from_db()
+                self.assertNotEqual(s.titular_nombre, "Cambiado")
 
 
 class UsuariosDemoTests(TestCase):
