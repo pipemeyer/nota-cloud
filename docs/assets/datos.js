@@ -246,15 +246,17 @@ var MODULOS = [
 ];
 
 // Cifras ficticias del panel de Matrícula y Admisión, por año. null = todavía no hay dato.
+// Es una maqueta: en la plataforma real, el servidor no debe enviar montos a un perfil sin permiso financiero.
+// renovacionCerrada: el período para renovar ya terminó, aunque el año escolar siga en curso.
 // Matrícula vigente = renovados + nuevos por SAE + nuevos por otras vías - retirados.
 var PANEL_MATRICULA = {
   inicial:"2026",
   anios:{
-    "2025":{cerrado:true, vigente:838, capacidad:1000, cupos:940, proyeccion:821, becados:58, montoBecas:32625000, arancel:750000,
+    "2025":{cerrado:true, renovacionCerrada:true, vigente:838, capacidad:1000, cupos:940, proyeccion:821, becados:58, montoBecas:32625000, arancel:750000,
       cursosInformados:30, morosidad:6200000, saeAsignados:66, saeMatriculados:55, otrasVias:14, porRenovar:812, renovados:790,
       docsGenerados:859, docsFirmados:859,
       retiros:[["2° básico B",3],["5° básico A",4],["8° básico B",4],["I medio B",6],["III medio A",4]]},
-    "2026":{vigente:850, capacidad:1000, cupos:950, proyeccion:832, becados:64, montoBecas:37440000, arancel:780000,
+    "2026":{renovacionCerrada:true, vigente:850, capacidad:1000, cupos:950, proyeccion:832, becados:64, montoBecas:37440000, arancel:780000,
       cursosInformados:30, morosidad:18400000, saeAsignados:70, saeMatriculados:58, otrasVias:14, porRenovar:821, renovados:796,
       docsGenerados:868, docsFirmados:868,
       retiros:[["1° básico A",3],["4° básico B",2],["7° básico A",4],["I medio A",5],["II medio B",3],["III medio A",1]]},
