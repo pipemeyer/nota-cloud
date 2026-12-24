@@ -62,10 +62,12 @@ var MODULOS = [
   {
     id:"matricula", nombre:"Matrícula y cierre de año", estado:"Propuesta detallada", clase:"ok",
     resumen:"Matrícula y admisión, información estudiantil, cierre académico, envíos a Mineduc, becas, aranceles, subvenciones y financiamiento compartido.",
+    panel:"matricula",
     roles:"Director, encargado de admisión, encargado de matrícula, apoderado, profesor jefe, UTP, encargado SIGE, comisión de becas, recaudación, administración, contabilidad, tesorería, nivel central y administrador institucional.",
     flujo_titulo:"Aplicaciones y responsables",
     flujo:[
-      {paso:"Matrícula y admisión", rol:"Encargados de admisión y matrícula, apoderado", nota:"Dos paneles que comparten una sola ficha. Formulario web, nóminas SAE y SIGE, documentos y formalización."},
+      {paso:"Admisión", rol:"Encargado de admisión", nota:"Solo estudiantes nuevos: familias interesadas, cupos, resultados del SAE e ingresos por otras vías."},
+      {paso:"Matrícula", rol:"Encargado de matrícula, director y apoderado", nota:"Nuevos y antiguos: renovación, ficha, firma de documentos y seguimiento de la matrícula vigente."},
       {paso:"Información estudiantil", rol:"Director", nota:"Cursos, nóminas de vigentes y retirados, asistencia y ficha con los 24 campos de SIGE."},
       {paso:"Cierre académico", rol:"Director, profesor jefe y UTP", nota:"Seguimiento, planes de acompañamiento, casos especiales y situación final."},
       {paso:"Envíos Mineduc", rol:"Encargado SIGE y director", nota:"Archivos para SAE y SIGE, firma de actas y constancias."},
@@ -79,7 +81,8 @@ var MODULOS = [
       columnas:["Información y acciones","Información financiera","Alcance"],
       filas:[
         {funcion:"Director", celdas:["Matrícula, admisión y seguimiento","Solo si está autorizado","Su colegio"]},
-        {funcion:"Admisión / matrícula", celdas:["Cupos, fichas y firmas","Sin acceso a importes","Cursos asignados"]},
+        {funcion:"Encargado de admisión", celdas:["Familias interesadas, cupos e ingresos nuevos","Sin acceso a importes","Cursos asignados"]},
+        {funcion:"Encargado de matrícula", celdas:["Renovaciones, fichas, firmas y retiros","Sin acceso a importes","Cursos asignados"]},
         {funcion:"Comisión de becas", celdas:["Antecedentes y resolución de becas","Solo beneficio y datos pertinentes","Convocatoria asignada"]},
         {funcion:"Recaudación / administración", celdas:["Aranceles, pagos, recibos y convenios","Consulta y operación autorizadas","Colegio asignado"]},
         {funcion:"Profesor / UTP", celdas:["Cursos, asistencia y cierre académico","Sin acceso financiero","Cursos a su cargo"]},
@@ -87,9 +90,13 @@ var MODULOS = [
       ]
     },
     debe:[
-      "Panel de Matrícula para el director: matrícula vigente, proyección del año siguiente, cupos, becas, retiros, cierre de cursos, ingresos proyectados y morosidad. Los montos aparecen solo con permiso financiero.",
-      "Panel de Admisión: cupos informados y matriculados, nuevos por SAE y por otras vías, renovaciones y firma de documentos. Sin importes.",
-      "Admisión: formulario web propio con aviso de privacidad, bandeja del encargado e importación de nóminas SAE y SIGE.",
+      "Panel de Matrícula: matrícula vigente, capacidad y cupos informados al Mineduc, proyección con los estudiantes antiguos, becas de libre disposición, retirados por curso, cursos informados, ingresos proyectados sin las becas y morosidad a la fecha de consulta.",
+      "Filtro por año: cambia todos los indicadores de Matrícula y Admisión al período elegido.",
+      "Montos según el perfil: ingresos y morosidad aparecen solo con permiso financiero.",
+      "Panel de Admisión: cupos informados y matriculados, y estudiantes nuevos por SAE y por otras vías. Sin importes.",
+      "Admisión: formulario web propio con aviso de privacidad, bandeja del encargado e importación de los resultados del SAE.",
+      "Matrícula: renovación de estudiantes antiguos y formalización de nuevos y antiguos, con actualización de antecedentes y firma de documentos.",
+      "Movimientos de matrícula: incorporaciones y retiros, con fecha y respaldo.",
       "Ficha única del estudiante con los 24 campos de SIGE y expediente con documentos firmados (ficha, PEI, RICE, autorizaciones y pagaré si aplica).",
       "Nómina por curso con asistencia calculada desde la incorporación y, para retirados, hasta la fecha de retiro.",
       "Becas: convocatoria versionada, postulación con RSH y liquidaciones, ranking revisable, apelación y aplicación al arancel. Reemplaza el formulario del proveedor externo.",
@@ -104,6 +111,10 @@ var MODULOS = [
     ],
     pendientes:[
       "Confirmar dos roles que la propuesta no menciona.",
+      "Renovación de antiguos: la propuesta la muestra en Admisión y aquí quedó en Matrícula. Confirmar dónde y cómo se gestiona.",
+      "Formulario web: precisar cómo llega cada contacto a la plataforma y qué hace ahí el encargado de admisión.",
+      "Conciliar nóminas: aclarar qué información se compara y para qué.",
+      "Movimientos: definir qué otras modificaciones se registran, además de incorporaciones y retiros.",
       "Validar la tabla de perfiles: qué directores tienen acceso financiero y quién otorga los permisos.",
       "Datos sensibles: código de etnia en la ficha, antecedentes económicos, salud o discapacidad en becas, e informes de acompañamiento. Definir quién los ve.",
       "Régimen por colegio y año: en cuáles se habilita el cobro de financiamiento compartido. En los gratuitos queda deshabilitado.",
@@ -233,6 +244,26 @@ var MODULOS = [
     prototipo:false
   }
 ];
+
+// Cifras ficticias del panel de Matrícula y Admisión, por año. null = todavía no hay dato.
+// Matrícula vigente = renovados + nuevos por SAE + nuevos por otras vías - retirados.
+var PANEL_MATRICULA = {
+  inicial:"2026",
+  anios:{
+    "2025":{cerrado:true, vigente:838, capacidad:1000, cupos:940, proyeccion:821, becados:58, montoBecas:32625000, arancel:750000,
+      cursosInformados:30, morosidad:6200000, saeAsignados:66, saeMatriculados:55, otrasVias:14, porRenovar:812, renovados:790,
+      docsGenerados:859, docsFirmados:859,
+      retiros:[["2° básico B",3],["5° básico A",4],["8° básico B",4],["I medio B",6],["III medio A",4]]},
+    "2026":{vigente:850, capacidad:1000, cupos:950, proyeccion:832, becados:64, montoBecas:37440000, arancel:780000,
+      cursosInformados:30, morosidad:18400000, saeAsignados:70, saeMatriculados:58, otrasVias:14, porRenovar:821, renovados:796,
+      docsGenerados:868, docsFirmados:868,
+      retiros:[["1° básico A",3],["4° básico B",2],["7° básico A",4],["I medio A",5],["II medio B",3],["III medio A",1]]},
+    "2027":{vigente:866, capacidad:1000, cupos:960, proyeccion:null, becados:61, montoBecas:36600000, arancel:800000,
+      cursosInformados:null, morosidad:0, saeAsignados:80, saeMatriculados:64, otrasVias:16, porRenovar:832, renovados:786,
+      docsGenerados:940, docsFirmados:866,
+      retiros:[]}
+  }
+};
 
 var EN_ESTRUCTURACION = [
   {nombre:"Repositorio documental", nota:"Núcleo común para todas las áreas."},
