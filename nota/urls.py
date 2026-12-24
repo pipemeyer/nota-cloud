@@ -16,5 +16,6 @@ urlpatterns = [
     path("cuenta/salir/", auth_views.LogoutView.as_view(), name="salir"),
     path("admin/", admin.site.urls),
     path("salud/", health, name="salud"),
+    path("avisos/", include("avisos.urls")),
     path("privacidad/", include("privacidad.urls")),
 ]

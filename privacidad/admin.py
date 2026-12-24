@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from . import permisos
+from . import avisos, permisos
 from .models import DatoPersonal, EventoSolicitud, Feriado, Rol, Sistema, Solicitud
 
 
@@ -81,6 +81,11 @@ class SolicitudAdmin(admin.ModelAdmin):
                 solicitud=obj, estado=obj.estado, usuario=request.user,
                 nota=f"Datos corregidos: {campos}.",
             )
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        if not change:
+            avisos.solicitud_nueva(form.instance, request.user)
 
 
 @admin.register(Feriado)

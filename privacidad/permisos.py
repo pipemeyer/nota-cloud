@@ -26,6 +26,7 @@ VER_INVENTARIO = f"{APP}.view_datopersonal"
 VER_RESTRINGIDOS = f"{APP}.ver_restringidos"
 VER_SOLICITUDES = f"{APP}.view_solicitud"
 GESTIONAR_SOLICITUDES = f"{APP}.gestionar_solicitud"
+ADMINISTRAR_SOLICITUDES = f"{APP}.change_solicitud"
 
 # Capacidades que se muestran en la pantalla de la matriz, en orden.
 CAPACIDADES = [
