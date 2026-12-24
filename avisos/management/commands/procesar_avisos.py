@@ -33,8 +33,8 @@ class Command(BaseCommand):
                 "Los correos pendientes se reintentan en la próxima ejecución."
             ) from error
         self.stdout.write(
-            f"Correos enviados: {resultado['enviados']}. Con error, se reintentan: {resultado['con_error']}. "
-            f"Descartados tras 24 horas: {resultado['vencidos']}."
+            f"Correos enviados: {resultado['enviados']}. Por reintentar: {resultado['por_reintentar']}. "
+            f"Fallidos: {resultado['fallidos']}."
         )
         if fallas:
             raise CommandError(f"Falló: {', '.join(fallas)}.")

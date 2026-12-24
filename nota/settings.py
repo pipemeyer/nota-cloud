@@ -163,7 +163,9 @@ if CORREO_ACTIVO:
     EMAIL_PORT = int(env("NOTA_CORREO_PUERTO", "587"))
     EMAIL_HOST_USER = env("NOTA_CORREO_USUARIO")
     EMAIL_HOST_PASSWORD = env("NOTA_CORREO_CLAVE")
-    EMAIL_USE_TLS = True
+    # El puerto 465 usa TLS desde el inicio; el 587, STARTTLS. Siempre va cifrado.
+    EMAIL_USE_SSL = EMAIL_PORT == 465
+    EMAIL_USE_TLS = not EMAIL_USE_SSL
     EMAIL_TIMEOUT = 10
     DEFAULT_FROM_EMAIL = formataddr((BRAND["name"], env("NOTA_CORREO_REMITENTE")))
     # Dirección del sitio para los enlaces del correo, por ejemplo https://nota.ejemplo.cl

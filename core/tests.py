@@ -61,6 +61,13 @@ class MarcaTests(TestCase):
         )
         self.assertTrue(s.CORREO_ACTIVO)
         self.assertEqual(s.URL_PUBLICA, "https://nota.ejemplo.invalid")
+        self.assertEqual((s.EMAIL_PORT, s.EMAIL_USE_TLS, s.EMAIL_USE_SSL), (587, True, False))
+        s = self._cargar_settings(
+            NOTA_CORREO_HOST="smtp.ejemplo.invalid", NOTA_CORREO_USUARIO="u", NOTA_CORREO_CLAVE="c",
+            NOTA_CORREO_REMITENTE="avisos@ejemplo.invalid", NOTA_URL_PUBLICA="https://nota.ejemplo.invalid/",
+            NOTA_CORREO_PUERTO="465",
+        )
+        self.assertEqual((s.EMAIL_USE_TLS, s.EMAIL_USE_SSL), (False, True))
 
     @override_settings(BRAND={"name": "Marca Prueba", "installation": "x", "primary_color": "#000", "logo_url": ""})
     def test_marca_disponible_en_plantillas(self):

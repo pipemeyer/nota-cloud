@@ -1,5 +1,6 @@
 from datetime import timedelta
-from smtplib import SMTPDataError, SMTPServerDisconnected
+from io import StringIO
+from smtplib import SMTPDataError, SMTPRecipientsRefused, SMTPServerDisconnected
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -27,7 +28,7 @@ def avisar_prueba(*usuarios, clave="prueba", correo=True):
 
 
 def procesar():
-    call_command("procesar_avisos", stdout=open("/dev/null", "w"))
+    call_command("procesar_avisos", stdout=StringIO())
 
 
 class BandejaTests(TestCase):
@@ -116,9 +117,20 @@ class CorreoTests(TestCase):
         with mock.patch("avisos.servicio.send_mail", side_effect=[error, 1]):
             with self.assertLogs("avisos.servicio", "WARNING") as registro:
                 procesar()
-        self.assertEqual(self.estado(), Aviso.Correo.PENDIENTE)
+        self.assertEqual(self.estado(), Aviso.Correo.FALLIDO)
         self.assertEqual(Aviso.objects.filter(correo=Aviso.Correo.ENVIADO).count(), 1)
         self.assertNotIn("ana@", "".join(registro.output))
+
+    def test_rechazo_temporal_se_reintenta_y_definitivo_no(self):
+        for codigo, esperado in [(450, Aviso.Correo.PENDIENTE), (550, Aviso.Correo.FALLIDO)]:
+            for error in [SMTPDataError(codigo, b"x"), SMTPRecipientsRefused({"ana@ejemplo.invalid": (codigo, b"x")})]:
+                with self.subTest(codigo=codigo, error=type(error).__name__):
+                    Aviso.objects.all().delete()
+                    avisar_prueba(self.ana)
+                    with mock.patch("avisos.servicio.send_mail", side_effect=error):
+                        with self.assertLogs("avisos.servicio", "WARNING"):
+                            procesar()
+                    self.assertEqual(self.estado(), esperado)
 
     def test_tras_24_horas_se_descarta(self):
         avisar_prueba(self.ana)

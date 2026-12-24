@@ -72,7 +72,7 @@ Cada persona ve sus avisos en `/avisos/`, con la cantidad sin leer en el menú. 
 - **Qué se avisa y a quién** en privacidad: ver la tabla de [privacidad/avisos.py](privacidad/avisos.py). También se avisa a quien se le bloquea la cuenta por claves incorrectas.
 - **Sin datos personales:** el aviso lleva solo el folio, la fecha y un enlace. Quien lo abre debe iniciar sesión.
 - **Tarea programada:** `python manage.py procesar_avisos` revisa los plazos y manda los correos. Hay que programarla cada 10 minutos en cada instalación; sin ella no hay avisos de plazos ni correos. Repetirla no duplica avisos.
-- **Correo:** se activa con las variables `NOTA_CORREO_*` y `NOTA_URL_PUBLICA` (SMTP de Amazon SES, con el dominio del cliente verificado). Sin `NOTA_CORREO_HOST` los avisos quedan solo en la app, como en la demo. Un correo que falla se reintenta por 24 horas; los fallidos se ven en el admin.
+- **Correo:** se activa con las variables `NOTA_CORREO_*` y `NOTA_URL_PUBLICA` (SMTP de Amazon SES, con el dominio del cliente verificado). Sin `NOTA_CORREO_HOST` los avisos quedan solo en la app, como en la demo. Una falla temporal se reintenta por 24 horas y un rechazo definitivo no se reintenta; los fallidos se ven en el admin.
 - **Cada cuenta necesita su correo** en el admin. Sin él, la persona solo ve los avisos en la app.
 - **Otro módulo** agrega los suyos con `avisos.servicio.avisar` y, si tiene plazos, escuchando la señal `revisar_plazos`.
 

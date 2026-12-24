@@ -64,16 +64,18 @@ def avisar_cuenta_bloqueada(sender, username=None, **kwargs):
 def enviar_pendientes() -> dict[str, int]:
     """Manda los correos pendientes. Si el servidor de correo no responde, lanza
     la excepción y lo que falta queda para la próxima vez."""
-    resultado = {"enviados": 0, "con_error": 0, "vencidos": 0}
+    resultado = {"enviados": 0, "por_reintentar": 0, "fallidos": 0}
     if not settings.CORREO_ACTIVO:
         return resultado
     pendientes = Aviso.objects.filter(correo=Aviso.Correo.PENDIENTE)
-    resultado["vencidos"] = (
+    resultado["fallidos"] = (
         pendientes.filter(creado__lt=timezone.now() - VIGENCIA_CORREO).update(correo=Aviso.Correo.FALLIDO)
     )
     for pk in list(pendientes.order_by("pk").values_list("pk", flat=True)):
         with transaction.atomic():
-            # Toma la fila: si dos procesos corren a la vez, solo uno la manda.
+            # Toma la fila: si dos procesos corren a la vez, solo uno la manda. Se
+            # marca después de enviar: si el proceso muere justo entremedio, el correo
+            # se repite, que es preferible a perder el aviso de un plazo.
             aviso = (
                 pendientes.select_for_update(skip_locked=True, of=("self",))
                 .select_related("usuario").filter(pk=pk).first()
@@ -89,16 +91,28 @@ def enviar_pendientes() -> dict[str, int]:
             except (SMTPRecipientsRefused, SMTPDataError, ValueError) as error:
                 # Problema de este mensaje, no del servidor. No se registra el
                 # detalle porque puede traer la dirección de la persona.
+                codigo = _codigo_smtp(error)
                 logger.warning(
-                    "No se pudo enviar el aviso %s: %s %s",
-                    aviso.pk, type(error).__name__, getattr(error, "smtp_code", ""),
+                    "No se pudo enviar el aviso %s: %s %s", aviso.pk, type(error).__name__, codigo or "",
                 )
-                resultado["con_error"] += 1
+                if codigo is None or codigo >= 500:  # rechazo definitivo: reintentar no sirve
+                    aviso.correo = Aviso.Correo.FALLIDO
+                    aviso.save(update_fields=["correo"])
+                    resultado["fallidos"] += 1
+                else:
+                    resultado["por_reintentar"] += 1
                 continue
             aviso.correo = Aviso.Correo.ENVIADO
             aviso.save(update_fields=["correo"])
             resultado["enviados"] += 1
     return resultado
+
+
+def _codigo_smtp(error):
+    """Código de respuesta del servidor (4xx temporal, 5xx definitivo), si lo hay."""
+    if isinstance(error, SMTPRecipientsRefused):
+        return next((codigo for codigo, _ in error.recipients.values()), None)
+    return getattr(error, "smtp_code", None)
 
 
 def _enviar(aviso):

@@ -395,6 +395,14 @@ class AvisosTests(PermisosBase):
         self.assertEqual(self.titulos(self.revisor), [])
         self.assertEqual(len(self.titulos(self.encargado)), 1)
 
+    def test_superusuario_recibe_avisos_solo_si_tiene_el_grupo(self):
+        sin_grupo = get_user_model().objects.create_superuser("super", password="clave-de-prueba-123")
+        con_grupo = get_user_model().objects.create_superuser("super-encargado", password="clave-de-prueba-123")
+        con_grupo.groups.add(Group.objects.get(name="Encargado de datos"))
+        avisos.revisar_plazos(hoy=self.solicitud.fecha_limite)
+        self.assertEqual(self.titulos(sin_grupo), [])
+        self.assertEqual(len(self.titulos(con_grupo)), 1)
+
     def test_respuesta_se_avisa_al_encargado_salvo_que_la_haya_dado(self):
         self.solicitud.cambiar_estado("en_revision", usuario=self.revisor)
         self.assertEqual(self.titulos(self.encargado), [])
