@@ -16,6 +16,8 @@ class RegistroForm(forms.ModelForm):
         self.fields["curso"].queryset = cursos
         if self.instance.pk:
             del self.fields["tipo"]  # los estados dependen del tipo: no cambia
+        else:
+            self.fields["apoderado"].required = True
 
     def clean(self):
         datos = super().clean()
@@ -70,6 +72,18 @@ class GestionForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["estado"].choices = [(e.value, e.label) for e in registro.estados_posibles(usuario)]
         self.fields["fecha"].widget.attrs["max"] = timezone.localdate().isoformat()
+
+
+class NominaForm(forms.Form):
+    archivo = forms.FileField(
+        label="Nómina de SIGE (.xlsx)", widget=forms.ClearableFileInput(attrs={"accept": ".xlsx"}),
+    )
+
+    def clean_archivo(self):
+        archivo = self.cleaned_data["archivo"]
+        if archivo.size > 5 * 1024 * 1024:
+            raise ValidationError("El archivo pesa más de 5 MB.")
+        return archivo
 
 
 class VacantesForm(forms.ModelForm):

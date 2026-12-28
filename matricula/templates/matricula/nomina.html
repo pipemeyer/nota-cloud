@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titulo %}Cargar la nómina de SIGE{% endblock %}
+{% block contenido %}
+<a class="volver" href="{% url 'matricula:registros' %}">← Registro de matrícula</a>
+<h1>Cargar la nómina de SIGE</h1>
+<p class="bajada">Sube la nómina de este año y cada estudiante queda por contactar en el nivel que le toca el próximo. Primero ves un resumen; nada se guarda hasta que confirmes.</p>
+
+{% if leido %}
+<h2>Esto se va a cargar para {{ leido.anio }}</h2>
+<div class="tarjetas">
+  <div class="tarjeta"><b>{{ plan.nuevos|length }}</b><span>estudiantes por cargar</span></div>
+  <div class="tarjeta"><b>{{ plan.ya_estaban }}</b><span>ya estaban en el registro, no cambian</span></div>
+  <div class="tarjeta"><b>{{ leido.egresan }}</b><span>egresan de IV medio, no se cargan</span></div>
+  <div class="tarjeta"><b>{{ leido.retirados }}</b><span>se retiraron en el año, no se cargan</span></div>
+  <div class="tarjeta"><b>{{ problemas|length }}</b><span>filas con problemas, no se cargan</span></div>
+</div>
+{% if plan.nuevos %}
+<p>Si alguien va a repetir de nivel, corrige su curso después de cargar: la nómina no lo dice. Tampoco trae al apoderado, así que hay que anotarlo al contactar a la familia.{% if sin_contacto %} {{ sin_contacto }} no trae{{ sin_contacto|pluralize:",n" }} teléfono ni un correo válido.{% endif %}</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="confirmar" value="{{ firmado }}">
+  <p><button type="submit">Cargar {{ plan.nuevos|length }} estudiante{{ plan.nuevos|length|pluralize }}</button> <a href="{% url 'matricula:nomina' %}">Cancelar</a></p>
+</form>
+<div class="tabla"><table>
+  <thead><tr><th>Colegio</th><th>Curso {{ leido.anio }}</th><th>Por cargar</th></tr></thead>
+  <tbody>{% for c in por_curso %}<tr><td>{{ c.colegio }}</td><td>{{ c.nombre }}{% if c.es_nuevo %} <span class="etiqueta">Se crea, con cupo de 45</span>{% endif %}</td><td>{{ c.n }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="aviso">No hay estudiantes nuevos que cargar.</p>{% endif %}
+{% if problemas %}
+<h2>Filas con problemas</h2>
+<p class="muted">Corrígelas en el Excel y vuelve a subirlo: los que ya estén cargados no se repiten.</p>
+<div class="tabla"><table>
+  <thead><tr><th>Fila del Excel</th><th>Qué pasa</th></tr></thead>
+  <tbody>{% for fila, que_pasa in problemas %}<tr><td>{{ fila }}</td><td>{{ que_pasa|capfirst }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+<h2>Subir otro archivo</h2>
+{% endif %}
+
+<div class="panel">
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <div class="campos"><div class="ancho">{{ form.archivo.label_tag }}{{ form.archivo }}<div class="errores">{{ form.archivo.errors }}</div></div></div>
+    <button type="submit">Revisar el archivo</button>
+  </form>
+</div>
+<p class="muted">Usa las 24 columnas de SIGE, con sus títulos en la primera fila. De ellas se guardan solo el nombre, el RUN, el curso, el teléfono y el correo. El archivo no se conserva, pero sí queda registrado quién lo cargó.</p>
+{% if hay_ejemplo %}<p><a href="{% url 'matricula:nomina_ejemplo' %}">Descargar un archivo de ejemplo</a>, con estudiantes ficticios.</p>{% endif %}
+{% endblock %}

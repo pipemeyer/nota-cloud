@@ -1,11 +1,20 @@
-{% if etapas.actuales or etapas.proxima %}
-<section class="etapa" aria-labelledby="etapa-titulo">
-  <h2 id="etapa-titulo">En qué etapa estamos</h2>
-  {% for e in etapas.actuales %}
-    <p><strong>{{ e.nombre }}</strong>
-      <span class="etiqueta{% if e.dias_restantes is not None and e.dias_restantes <= 3 %} por_vencer{% endif %}">{% if e.dias_restantes is None %}Desde el {{ e.desde|date:"d-m-Y" }}, sin fecha de término{% elif e.dias_restantes == 0 %}Termina hoy{% elif e.dias_restantes == 1 %}Queda 1 día, hasta el {{ e.hasta|date:"d-m-Y" }}{% else %}Quedan {{ e.dias_restantes }} días, hasta el {{ e.hasta|date:"d-m-Y" }}{% endif %}</span>
-      {% if e.oficial %}<span class="etiqueta">Calendario del Ministerio</span>{% endif %}<br>{{ e.que_hacer }}</p>
-  {% empty %}<p>Hoy no hay una etapa en curso.</p>{% endfor %}
-  {% with p=etapas.proxima %}{% if p %}<p class="muted">Después viene <strong>{{ p.nombre }}</strong>, desde el {{ p.desde|date:"d-m-Y" }} ({% if p.dias_para_empezar == 1 %}mañana{% else %}en {{ p.dias_para_empezar }} días{% endif %}).</p>{% endif %}{% endwith %}
+{% if etapas.calendario %}
+<section class="aviso-etapa" aria-labelledby="etapa-titulo">
+  <div class="cabeza">
+    <div><p class="muted">Etapa actual</p><h2 id="etapa-titulo">{{ etapas.actual.nombre|default:"Entre etapas" }}</h2></div>
+    {% with p=etapas.plazo %}{% if p %}<div><p class="muted">Próximo plazo</p>
+      <p class="plazo">{{ p.fecha|date:"j b" }} <span class="etiqueta por_vencer">{% include "matricula/_dias.html" with n=p.dias %}</span></p>
+      <p class="muted">{{ p.que_pasa }}: {{ p.etapa.nombre }}</p></div>{% endif %}{% endwith %}
+  </div>
+  <ol class="pasos">{% for p in etapas.pasos %}
+    <li class="{{ p.clase }}"{% if p.clase == "actual" %} aria-current="step"{% endif %}>{{ p.nombre }}{% if p.clase == "lista" %}<span class="solo-lector">, terminada</span>{% endif %}<span class="muted">{% include "matricula/_fechas.html" with desde=p.desde hasta=p.hasta %}</span></li>{% endfor %}
+  </ol>
+  {% if etapas.actual %}<div class="accion"><p>{{ etapas.actual.que_hacer }}</p>
+    {% if etapas.actual.paso == "cupos" %}<a class="boton" href="{% url 'matricula:tablas' %}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}#cursos">Ver cupos</a>
+    {% else %}<a class="boton" href="{% url 'matricula:registros' %}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion={% if etapas.actual.paso == 'matricula' %}sae{% elif etapas.actual.paso == 'anotate' %}captacion{% endif %}">Ver casos</a>{% endif %}</div>{% endif %}
+  <details><summary>Ver calendario</summary>
+    <ol class="etapas">{% for e in etapas.calendario %}
+      <li><span>{{ e.nombre }}<span class="muted">{% include "matricula/_fechas.html" with desde=e.desde hasta=e.hasta %}{% if not e.oficial %} · interna{% endif %}</span></span><span class="etiqueta{% if e.situacion_hoy == 'En curso' %} por_vencer{% endif %}">{{ e.situacion_hoy }}</span></li>{% endfor %}
+    </ol></details>
 </section>
 {% endif %}

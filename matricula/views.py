@@ -1,18 +1,23 @@
+from collections import Counter
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, F, Q, Sum
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import permisos, planilla
-from .forms import GestionForm, RegistroForm, VacantesForm
+from . import nomina, permisos, planilla
+from .forms import GestionForm, NominaForm, RegistroForm, VacantesForm
 from .models import Colegio, Curso, Descarga, Etapa, Nivel, Registro
 
 # Situaciones del listado: las nóminas que pide el nivel central y las demás.
@@ -68,6 +73,62 @@ def _barras(filas):
     ]
 
 
+def _cambio(n, sube_es_malo=False):
+    """Una diferencia con flecha y signo, para que el color no sea la única señal."""
+    if not n:
+        return {"texto": "= 0", "clase": ""}
+    return {
+        "texto": f"▲ +{n}" if n > 0 else f"▼ −{-n}",
+        "clase": "negativo" if (n > 0) == sube_es_malo else "positivo",
+    }
+
+
+def _matricula_por_anio(alcance, matriculados):
+    """Los cuatro años anteriores, con su matrícula final, y el proceso en curso."""
+    anio = alcance["anio"]
+    totales = dict(
+        alcance["cursos_todos"].filter(anio__lt=anio, anio__gte=anio - 4, matricula_total__isnull=False)
+        .order_by().values_list("anio").annotate(Sum("matricula_total"))
+    )
+    if not totales:
+        return []
+    totales[anio] = matriculados
+    mayor = max(totales.values()) or 1
+    return [
+        {
+            "anio": a, "total": n, "alto": round(n / mayor * 150), "en_curso": a == anio,
+            "cambio": _cambio(n - totales[a - 1]) if a - 1 in totales else None,
+        }
+        for a, n in sorted(totales.items())
+    ]
+
+
+def _diferencias(niveles):
+    """Barras que salen del centro: a la derecha lo que subió, a la izquierda lo que bajó."""
+    filas = [f for f in niveles if f["diferencia"] is not None]
+    mayor = max((abs(f["diferencia"]) for f in filas), default=0) or 1
+    return [
+        {"nombre": f["nombre"], "ancho": round(abs(f["diferencia"]) / mayor * 50), **_cambio(f["diferencia"])}
+        for f in filas
+    ]
+
+
+def _ocupacion(cursos, por_nivel):
+    """Porcentaje del cupo: por nivel si hay varios colegios, por curso si es uno."""
+    grupos = {}
+    for c in cursos:
+        grupo = grupos.setdefault(c.nivel if por_nivel else (c.nivel, c.letra), {
+            "nombre": c.get_nivel_display() if por_nivel else c.nombre, "matriculados": 0, "cupo": 0,
+        })
+        grupo["matriculados"] += c.matriculados
+        grupo["cupo"] += c.cupo
+    return [
+        {**g, "porcentaje": _porcentaje(g["matriculados"], g["cupo"]),
+         "ancho": min(_porcentaje(g["matriculados"], g["cupo"]), 100)}
+        for _, g in sorted(grupos.items())
+    ]
+
+
 def _salidas_por_anio(registros):
     filas = list(
         registros.filter(Registro.q_salida()).values("curso__anio").annotate(
@@ -77,11 +138,14 @@ def _salidas_por_anio(registros):
         ).order_by("curso__anio")
     )
     mayor = max((f["total"] for f in filas), default=1)
+    por_anio = {f["curso__anio"]: f["total"] for f in filas}
     return [
         {
             "anio": f["curso__anio"], **f,
             "alto_no_renovaron": round(f["no_renovaron"] / mayor * 150),
             "alto_retiros": round(f["retiros"] / mayor * 150),
+            "cambio": _cambio(f["total"] - por_anio[f["curso__anio"] - 1], sube_es_malo=True)
+            if f["curso__anio"] - 1 in por_anio else None,
         }
         for f in filas
     ]
@@ -106,6 +170,7 @@ def _por_nivel(alcance):
         f["nombre"] = Nivel(f["nivel"]).label
         f["avance"] = _porcentaje(f["matriculados"], f["potenciales"])
         f["diferencia"] = None if anterior is None else f["matriculados"] - anterior
+        f["cambio"] = None if anterior is None else _cambio(f["diferencia"])
         for grupo in ("antiguos", "sae"):
             f[f"clases_{grupo}"] = [f[grupo], *(f[f"{grupo}_{e}"] for e in Registro.CLASIFICACION)]
     return filas
@@ -125,9 +190,19 @@ def _por_colegio(alcance):
         alcance["registros"].exclude(curso__letra="").filter(estado__in=Registro.ESTADOS_LOGRADOS)
         .order_by().values_list("curso__colegio").annotate(Count("pk"))
     )
+    anteriores = dict(
+        alcance["cursos_todos"].filter(anio=alcance["anio"] - 1, matricula_total__isnull=False)
+        .order_by().values_list("colegio").annotate(Sum("matricula_total"))
+    )
+    mayor = max((f["matriculados"] + f["pendientes"] for f in casos.values()), default=0) or 1
     filas = []
     for colegio in alcance["colegios"]:
         f = casos.get(colegio.pk, {})
+        if f:
+            f["ancho_matriculados"] = round(f["matriculados"] / mayor * 100)
+            f["ancho_pendientes"] = round(f["pendientes"] / mayor * 100)
+            if colegio.pk in anteriores:
+                f["cambio"] = _cambio(f["matriculados"] - anteriores[colegio.pk])
         filas.append({
             **f, "colegio": colegio,
             "avance": _porcentaje(f["matriculados"], f["potenciales"]) if f.get("potenciales") else None,
@@ -156,6 +231,10 @@ def resumen(request):
     causas = motivos.order_by().values_list("causa").annotate(n=Count("pk"))
     nombres = dict(Registro.Causa.choices)
 
+    pendientes = registros.filter(Registro.q_por_renovar() | Registro.q_sae_pendiente()).order_by()
+    estados, vias = dict(Registro.Estado.choices), dict(Registro.Via.choices)
+    nuevos = registros.filter(tipo=Registro.Tipo.NUEVO).order_by()
+    es_red = not alcance["colegio"] and len(alcance["colegios"]) > 1
     totales = {
         cifra: sum(f[cifra] for f in niveles) for cifra in ("potenciales", "matriculados", "antiguos", "sae")
     }
@@ -169,10 +248,16 @@ def resumen(request):
             "vacantes": alcance["cursos"].aggregate(n=Sum("vacantes"))["n"],
             "sin_consultas": registros.exclude(estado__in=Registro.ESTADOS_CERRADOS).filter(gestiones=None).count(),
         },
-        "red": _por_colegio(alcance) if not alcance["colegio"] and len(alcance["colegios"]) > 1 else None,
+        "red": _por_colegio(alcance) if es_red else None,
+        "por_anio": _matricula_por_anio(alcance, totales["matriculados"]),
+        "diferencias": _diferencias(niveles),
+        "ocupacion_detalle": _ocupacion(con_cupo, por_nivel=es_red),
+        "situaciones": _barras(
+            [(estados[e], n) for e, n in pendientes.values_list("estado").annotate(n=Count("pk"))]
+        ),
+        "vias": _barras([(vias[v], n) for v, n in nuevos.values_list("via").annotate(n=Count("pk"))]),
         "avance": _porcentaje(totales["matriculados"], totales["potenciales"]),
         "ocupacion": _porcentaje(sum(c.matriculados for c in con_cupo), sum(c.cupo for c in con_cupo)),
-        "prioridades": sorted((f for f in niveles if f["pendientes"]), key=lambda f: -f["pendientes"])[:4],
         "salidas": _salidas_por_anio(alcance["registros_todos"]),
         "causas": _barras([(nombres.get(c, c), n) for c, n in causas]),
         "grupo": grupo,
@@ -188,6 +273,7 @@ def tablas(request):
         **alcance,
         "cursos": alcance["cursos"].con_conteo(),
         "niveles": _por_nivel(alcance),
+        "red": _por_colegio(alcance) if not alcance["colegio"] and len(alcance["colegios"]) > 1 else None,
         "clasificacion": [e.label for e in Registro.CLASIFICACION],
         "salidas": _salidas_por_anio(alcance["registros_todos"]),
     })
@@ -311,9 +397,74 @@ def descargar(request):
         usuario=request.user, anio=alcance["anio"], personas=personas,
         colegios=", ".join(c.nombre for c in colegios),
     )
+    return _excel(contenido, f"estado-matricula-{alcance['anio']}.xlsx")
+
+
+def _excel(contenido, nombre):
     respuesta = HttpResponse(
         contenido, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-    respuesta["Content-Disposition"] = f'attachment; filename="estado-matricula-{alcance["anio"]}.xlsx"'
+    respuesta["Content-Disposition"] = f'attachment; filename="{nombre}"'
     respuesta["Cache-Control"] = "no-store"
     return respuesta
+
+
+def _hay_ejemplo():
+    return settings.BRAND["installation"] in ("dev", "demo")
+
+
+@never_cache
+@requiere(permisos.VER, permisos.INGRESAR)
+def nomina_cargar(request):
+    """Primero se revisa el archivo y después se confirma.
+
+    Entre un paso y otro, lo leído viaja firmado en la misma página: el archivo no
+    se guarda, y los datos entran a la base solo si la persona confirma.
+    """
+    sello = f"matricula.nomina.{request.user.pk}"
+    contexto = {"hay_ejemplo": _hay_ejemplo()}
+    if request.method == "POST" and "confirmar" in request.POST:
+        try:
+            leido = signing.loads(request.POST["confirmar"], salt=sello, max_age=3600)
+        except signing.BadSignature:
+            messages.error(request, "La revisión venció. Vuelve a subir el archivo.")
+            return redirect("matricula:nomina")
+        cuantos = nomina.cargar(request.user, leido["anio"], leido["estudiantes"])
+        messages.success(
+            request, f"Se cargaron {cuantos} estudiantes." if cuantos else "No había estudiantes nuevos que cargar.",
+        )
+        return redirect(f"{reverse('matricula:registros')}?anio={leido['anio']}&situacion=renovar")
+    form = NominaForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            leido = nomina.leer(form.cleaned_data["archivo"])
+        except ValidationError as error:
+            form.add_error("archivo", error)
+        else:
+            plan = nomina.comparar(request.user, leido["anio"], leido["estudiantes"])
+            contexto.update(
+                leido=leido, plan=plan, problemas=sorted(leido["problemas"] + plan["problemas"]),
+                sin_contacto=sum(not (e["telefono"] or e["correo"]) for _, e in plan["nuevos"]),
+                por_curso=_contar_por_curso(plan["nuevos"]),
+                firmado=signing.dumps(
+                    {"anio": leido["anio"], "estudiantes": [e for _, e in plan["nuevos"]]}, salt=sello, compress=True,
+                ),
+            )
+    return render(request, "matricula/nomina.html", {**contexto, "form": form})
+
+
+def _contar_por_curso(nuevos):
+    cuenta = Counter((c.colegio.nombre, c.nivel, c.letra, c.nombre, c.pk is None) for c, _ in nuevos)
+    return [
+        {"colegio": colegio, "nombre": nombre, "es_nuevo": es_nuevo, "n": n}
+        for (colegio, _, _, nombre, es_nuevo), n in sorted(cuenta.items())
+    ]
+
+
+@requiere(permisos.VER, permisos.INGRESAR)
+def nomina_ejemplo(request):
+    """Un archivo ficticio para probar la carga. No existe en la instalación de un cliente."""
+    colegio = permisos.colegios_visibles(request.user).filter(rbd__isnull=False).first()
+    if not _hay_ejemplo() or colegio is None:
+        raise Http404
+    return _excel(nomina.ejemplo(colegio.rbd, timezone.localdate().year), "nomina-sige-ficticia.xlsx")

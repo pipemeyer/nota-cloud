@@ -68,14 +68,15 @@ Los sistemas, roles y datos de la carga ficticia son genéricos y se reemplazan 
 
 ## Módulo de matrícula
 
-- **Resumen** (`/matricula/`): solo lo importante. Quien ve varios colegios parte con la red completa, comparada colegio por colegio. Incluye gráficos de cuántos se van cada año y por qué.
-- **Tablas** (`/matricula/tablas/`): avance por nivel comparado con el año anterior, pendientes por situación, y cupo, porcentaje ocupado y vacantes por curso.
+- **Resumen** (`/matricula/`): solo lo importante. Quien ve varios colegios parte con la red completa. Son gráficos: matrícula por año, diferencia con el año anterior por nivel, avance por colegio, cupos ocupados, situación de los pendientes, vía de los nuevos, salidas y sus motivos. Lo negativo va en rojo y lo positivo en verde, siempre con flecha y signo.
+- **Tablas** (`/matricula/tablas/`): colegios de la red, avance por nivel comparado con el año anterior, pendientes por situación, y cupo, porcentaje ocupado y vacantes por curso.
 - **Registro y seguimiento** (`/matricula/registros/`): un caso por estudiante, antiguo o nuevo, con contacto del apoderado, responsable, próxima acción, fecha de cumplimiento y última consulta. Cada contacto con la familia queda en un historial que no se edita.
-- **Etapa del proceso:** el resumen y el registro muestran en qué etapa estamos, qué toca hacer y qué viene. Las etapas y sus fechas se cargan cada año en el admin.
+- **Etapa del proceso:** el resumen muestra la etapa actual en una línea de tiempo, el próximo plazo y qué toca hacer; el registro, solo la etapa y el plazo. Las etapas, sus fechas y su paso en la línea se cargan cada año en el admin.
+- **Nómina de SIGE** (`/matricula/registros/cargar/`): carga desde un Excel con las 24 columnas de SIGE. Primero muestra un resumen y guarda solo al confirmar. Cada estudiante queda por contactar en el nivel siguiente; no se cargan los que egresan, los retirados ni los que ya están. Se guardan solo nombre, RUN, curso, teléfono y correo, y queda registrado quién cargó. El colegio se reconoce por su RBD, que se anota en el admin. Los que repiten se corrigen a mano, porque la nómina no lo dice.
 - **Reglas:** una reserva sigue pendiente; confirmar la matrícula exige folio o respaldo; los casos borde, la indecisión en dos contactos seguidos y los cierres pasan a Dirección, que es quien valida un cierre sin matrícula, con destino y causa.
 - **Planilla Excel:** estado por curso, antiguos sin renovar, asignados SAE sin formalizar, y gestiones con motivos. Cada descarga queda registrada con su autor.
-- **Acceso:** grupos «Encargado de admisión y matrícula», «Dirección de colegio» y «Matrícula nivel central» (`matricula/permisos.py`). Cada persona ve solo los colegios donde está asignada en el admin, salvo nivel central. Lo conversado en un caso borde lo leen solo Dirección y quien lo anotó.
-- **Por validar con el cliente:** estados, vías, destinos y causas; grupos; y si las vacantes descuentan los pendientes (hoy se muestran tal como las informa el colegio).
+- **Acceso:** grupos «Encargado de admisión» (hace el seguimiento), «Dirección de colegio» y «Matrícula nivel central» (`matricula/permisos.py`). Cada persona ve solo los colegios donde está asignada en el admin, salvo nivel central. Lo conversado en un caso borde lo leen solo Dirección y quien lo anotó.
+- **Por validar con el cliente:** estados, vías, destinos y causas; que los títulos de una nómina exportada de SIGE coincidan con los de la carga; y si las vacantes descuentan los pendientes (hoy se muestran tal como las informa el colegio).
 - **Instalación:** `python manage.py crear_roles_matricula` crea los grupos; los colegios, cursos y etapas se cargan en el admin.
 - **Sin datos reales todavía:** son datos de menores y sus apoderados. Para revisar con datos ficticios: `python manage.py cargar_matricula_ficticia --usuarios-demo`.
 
@@ -100,7 +101,7 @@ Cada persona ve sus avisos en `/avisos/`, con la cantidad sin leer en el menú. 
 
 - Infraestructura como código en AWS (RDS, S3 con KMS, Textract, Bedrock).
 - Autenticación centralizada (SSO), recuperación de clave y códigos de respaldo del segundo factor.
-- Matrícula: importar las nóminas de SIGE y SAE, metas semanales, y entrega de cartera al nivel central en verano y su retorno en marzo.
+- Matrícula: importar la nómina de SAE, metas semanales, y entrega de cartera al nivel central en verano y su retorno en marzo.
 - Privacidad: validar la matriz de permisos con SERT, brechas de seguridad y bóveda de datos sensibles.
 
 ## Demo publicada (Render)
@@ -108,6 +109,6 @@ Cada persona ve sus avisos en `/avisos/`, con la cantidad sin leer en el menú. 
 Para mostrar el avance a terceros hay una demo con datos ficticios descrita en `render.yaml`. No es una instalación de cliente: las instalaciones reales siguen yendo en la cuenta de AWS de cada cliente.
 
 - En Render: **New → Blueprint**, elegir este repositorio y, cuando lo pida, escribir una clave para `NOTA_DEMO_CLAVE`.
-- Cada arranque (`bin/render-start.sh`) migra, crea los roles y recarga los datos ficticios, con las cuentas `demo.encargado`, `demo.revisor` y `demo.consulta` (privacidad), y `demo.matricula`, `demo.direccion` y `demo.central` (matrícula), todas con la clave de `NOTA_DEMO_CLAVE`. Lo que se cambie durante una revisión se pierde al reiniciar.
+- Cada arranque (`bin/render-start.sh`) migra, crea los roles y recarga los datos ficticios, con las cuentas `demo.encargado`, `demo.revisor` y `demo.consulta` (privacidad), y `demo.admision`, `demo.direccion` y `demo.central` (matrícula), todas con la clave de `NOTA_DEMO_CLAVE`. Lo que se cambie durante una revisión se pierde al reiniciar.
 - Plan gratuito: el servicio se duerme tras 15 minutos sin visitas (la primera carga tarda cerca de un minuto) y la base gratuita de Render vence a los 30 días.
 - Los estáticos los sirve la propia app con WhiteNoise.

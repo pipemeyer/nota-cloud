@@ -3,11 +3,12 @@ ahí no se aplica el límite por colegio ni queda el historial de gestiones."""
 
 from django.contrib import admin
 
-from .models import Colegio, Curso, Descarga, Etapa
+from .models import Carga, Colegio, Curso, Descarga, Etapa
 
 
 @admin.register(Colegio)
 class ColegioAdmin(admin.ModelAdmin):
+    list_display = ["nombre", "rbd"]
     filter_horizontal = ["usuarios"]
 
 
@@ -20,12 +21,12 @@ class CursoAdmin(admin.ModelAdmin):
 
 @admin.register(Etapa)
 class EtapaAdmin(admin.ModelAdmin):
-    list_display = ["nombre", "anio", "desde", "hasta", "oficial"]
+    list_display = ["nombre", "anio", "desde", "hasta", "paso", "oficial"]
     list_filter = ["anio"]
 
 
-@admin.register(Descarga)
-class DescargaAdmin(admin.ModelAdmin):
+@admin.register(Descarga, Carga)
+class MovimientoAdmin(admin.ModelAdmin):
     list_display = ["fecha", "usuario", "anio", "colegios", "personas"]
 
     def has_add_permission(self, request):

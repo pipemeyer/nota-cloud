@@ -10,7 +10,7 @@
     <dt>Colegio</dt><dd>{{ registro.curso.colegio }}</dd>
     <dt>Vía</dt><dd>{{ registro.get_via_display }}</dd>
     <dt>RUT o IPE</dt><dd>{{ registro.rut|default:"—" }}</dd>
-    <dt>Apoderado</dt><dd>{{ registro.apoderado }}</dd>
+    <dt>Apoderado</dt><dd>{{ registro.apoderado|default:"Sin informar" }}</dd>
     <dt>Teléfono</dt><dd>{{ registro.telefono|default:"—" }}</dd>
     <dt>Correo</dt><dd>{{ registro.correo|default:"—" }}</dd>
     {% if registro.fecha_matricula %}<dt>Matrícula</dt><dd>{{ registro.fecha_matricula|date:"d-m-Y" }} · {{ registro.respaldo }}</dd>{% endif %}

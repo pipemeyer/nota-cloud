@@ -21,6 +21,10 @@ from . import permisos
 
 class Colegio(models.Model):
     nombre = models.CharField(max_length=160, unique=True)
+    rbd = models.PositiveIntegerField(
+        "RBD", null=True, blank=True, unique=True,
+        help_text="Rol Base de Datos, sin dígito verificador. Se usa para reconocer el colegio al cargar una nómina.",
+    )
     usuarios = models.ManyToManyField(
         settings.AUTH_USER_MODEL, blank=True, related_name="colegios",
         verbose_name="personas que trabajan con este colegio",
@@ -57,11 +61,24 @@ class Etapa(models.Model):
     Pueden toparse: el seguimiento interno corre a la vez que el calendario oficial.
     """
 
+    class Paso(models.TextChoices):
+        """Los pasos de la línea de tiempo del aviso, en orden."""
+
+        CUPOS = "cupos", "Cupos"
+        POSTULACION = "postulacion", "Postulación"
+        MATRICULA = "matricula", "Matrícula"
+        ANOTATE = "anotate", "Anótate en la Lista"
+        RETORNO = "retorno", "Retorno de pendientes"
+
     anio = models.PositiveSmallIntegerField("año del proceso", help_text="El año escolar para el que se matricula.")
     nombre = models.CharField(max_length=120)
     desde = models.DateField()
     hasta = models.DateField(null=True, blank=True, help_text="Vacía si no hay fecha de término informada.")
     que_hacer = models.CharField("qué toca hacer", max_length=300)
+    paso = models.CharField(
+        max_length=12, choices=Paso.choices, blank=True,
+        help_text="Dónde va en la línea de tiempo. Vacío si solo aparece en el calendario.",
+    )
     oficial = models.BooleanField(
         "calendario del Ministerio", default=False, help_text="Desmarcada si es una etapa interna del colegio o la red.",
     )
@@ -76,22 +93,44 @@ class Etapa(models.Model):
         if self.desde and self.hasta and self.hasta < self.desde:
             raise ValidationError({"hasta": "No puede ser anterior al inicio."})
 
-    @property
-    def dias_restantes(self):
-        return (self.hasta - timezone.localdate()).days if self.hasta else None
-
-    @property
-    def dias_para_empezar(self):
-        return (self.desde - timezone.localdate()).days
+    def estado(self, hoy):
+        if hoy < self.desde:
+            return "Por venir"
+        return "Terminada" if self.hasta and self.hasta < hoy else "En curso"
 
     @classmethod
     def situacion(cls, anio):
-        """Las etapas en curso hoy y la próxima en empezar."""
+        """Lo que muestra el aviso: la etapa actual, el próximo plazo, los pasos y el calendario."""
         hoy = timezone.localdate()
-        etapas = cls.objects.filter(anio=anio)
+        etapas = list(cls.objects.filter(anio=anio))
+        for etapa in etapas:
+            etapa.situacion_hoy = etapa.estado(hoy)
+        en_curso = [e for e in etapas if e.situacion_hoy == "En curso"]
+        orden = cls.Paso.values
+        # Se topan varias: manda la que tiene término y, entre ellas, la que va antes en el proceso.
+        actual = min(
+            (e for e in en_curso if e.paso), default=None,
+            key=lambda e: (e.hasta is None, orden.index(e.paso), e.hasta or e.desde),
+        )
+        terminan = [(e.hasta, "Termina", e) for e in en_curso if e.hasta]
+        empiezan = [(e.desde, "Empieza", e) for e in etapas if e.desde > hoy]
+        fecha, que_pasa, etapa = min(terminan or empiezan, default=(None, "", None), key=lambda x: x[0])
+        pasos = []
+        for paso in cls.Paso:
+            suyas = [e for e in etapas if e.paso == paso]
+            if suyas:
+                es_actual = actual is not None and actual.paso == paso
+                fechas = [actual] if es_actual else suyas
+                pasos.append({
+                    "nombre": paso.label,
+                    "clase": "actual" if es_actual
+                    else "lista" if all(e.situacion_hoy == "Terminada" for e in suyas) else "",
+                    "desde": min(e.desde for e in fechas),
+                    "hasta": None if any(e.hasta is None for e in fechas) else max(e.hasta for e in fechas),
+                })
         return {
-            "actuales": list(etapas.filter(desde__lte=hoy).filter(Q(hasta__isnull=True) | Q(hasta__gte=hoy))),
-            "proxima": etapas.filter(desde__gt=hoy).first(),
+            "actual": actual, "pasos": pasos, "calendario": etapas,
+            "plazo": etapa and {"fecha": fecha, "que_pasa": que_pasa, "etapa": etapa, "dias": (fecha - hoy).days},
         }
 
 
@@ -181,8 +220,7 @@ class Registro(models.Model):
         RETIRADO = "retirado", "Se retiró en el año"
 
     class Responsable(models.TextChoices):
-        ADMISION = "admision", "Admisión y matrícula"
-        PROFESOR = "profesor", "Profesor jefe"
+        ADMISION = "admision", "Admisión"
         DIRECCION = "direccion", "Dirección"
         CENTRAL = "central", "Nivel central"
 
@@ -228,7 +266,8 @@ class Registro(models.Model):
     via = models.CharField("vía", max_length=15, choices=Via.choices)
     estudiante = models.CharField(max_length=160)
     rut = models.CharField("RUT o IPE", max_length=14, blank=True)
-    apoderado = models.CharField(max_length=160)
+    # La nómina de SIGE no lo trae: queda vacío hasta el primer contacto.
+    apoderado = models.CharField(max_length=160, blank=True)
     telefono = models.CharField("teléfono", max_length=40, blank=True)
     correo = models.EmailField(blank=True)
     # Lo que sigue solo cambia al anotar una gestión.
@@ -451,8 +490,8 @@ class Gestion(models.Model):
         return not self.es_reservada or self.usuario_id == usuario.pk or usuario.has_perm(permisos.RESOLVER)
 
 
-class Descarga(models.Model):
-    """Quién bajó una planilla con datos de contacto, cuándo y de qué colegios."""
+class Movimiento(models.Model):
+    """Quién sacó o ingresó datos de estudiantes en un archivo, cuándo y de qué colegios."""
 
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     fecha = models.DateTimeField(auto_now_add=True)
@@ -461,9 +500,20 @@ class Descarga(models.Model):
     personas = models.PositiveIntegerField("estudiantes incluidos")
 
     class Meta:
+        abstract = True
         ordering = ["-fecha"]
-        verbose_name = "descarga de planilla"
-        verbose_name_plural = "descargas de planillas"
 
     def __str__(self):
         return f"{self.usuario} · {self.anio} · {timezone.localtime(self.fecha):%d-%m-%Y %H:%M}"
+
+
+class Descarga(Movimiento):
+    class Meta(Movimiento.Meta):
+        verbose_name = "descarga de planilla"
+        verbose_name_plural = "descargas de planillas"
+
+
+class Carga(Movimiento):
+    class Meta(Movimiento.Meta):
+        verbose_name = "carga de nómina"
+        verbose_name_plural = "cargas de nóminas"
