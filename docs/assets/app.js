@@ -49,7 +49,7 @@ function vistaModulo(m){
   var html = '<span class="badge '+m.clase+'">'+esc(m.estado)+'</span>'+
     '<h1>'+esc(m.nombre)+'</h1>'+
     '<p class="muted">'+esc(m.resumen)+'</p>'+
-    (m.panel === "matricula" ? panelMatricula()+registroCaptacion()+graficosSalidas() : '')+
+    (m.panel === "matricula" ? panelMatricula()+estadoMatricula()+registroCaptacion()+graficosSalidas() : '')+
     '<section class="pendientes"><h2>Pendiente de validar ('+m.pendientes.length+')</h2>'+lista(m.pendientes)+'</section>'+
     '<h2 class="sec">Roles</h2><p>'+esc(m.roles)+'</p>';
   if(m.flujo){
@@ -129,6 +129,89 @@ function opciones(lista, elegida){
   return lista.map(function(x){ return '<option'+(x === elegida ? ' selected' : '')+'>'+esc(x)+'</option>'; }).join("");
 }
 
+// Descarga filas como CSV con punto y coma, que Excel en español abre en columnas.
+function descargar(nombre, filas){
+  var texto = filas.map(function(f){
+    return f.map(function(v){
+      v = String(v == null ? "" : v);
+      if(/^[=+\-@\t\r]/.test(v)) v = "'"+v; // evita que Excel lo lea como fórmula
+      return '"'+v.replace(/"/g, '""')+'"';
+    }).join(";");
+  }).join("\r\n");
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff"+texto], {type:"text/csv;charset=utf-8"}));
+  a.download = nombre;
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+}
+
+var COLUMNAS_ESTADO = ["Cupos informados","Matriculados","Antiguos sin renovar","SAE sin formalizar","Vacantes"];
+
+function sumar(filas){
+  return filas.reduce(function(t, f){ return t.map(function(n, i){ return n + f[i]; }); }, [0,0,0,0,0]);
+}
+
+// Vacantes = cupos informados - matriculados. Incluye los lugares de las matrículas pendientes.
+function cifrasCurso(c){ return [c[1], c[2], c[3], c[4], c[1] - c[2]]; }
+
+function filasEstado(nivel){
+  var n = ESTADO_MATRICULA.niveles;
+  if(nivel !== "") return n[nivel].cursos.map(function(c){ return [n[nivel].nivel+" "+c[0]].concat(cifrasCurso(c)); });
+  return n.map(function(x){ return [x.nivel].concat(sumar(x.cursos.map(cifrasCurso))); });
+}
+
+function estadoMatricula(){
+  var cabeza = function(cols){
+    return '<thead role="rowgroup"><tr role="row">'+cols.map(function(c){ return '<th role="columnheader" scope="col">'+esc(c)+'</th>'; }).join("")+'</tr></thead>';
+  };
+  return '<section class="panel" aria-labelledby="est-titulo"><h2 id="est-titulo">Estado de matrícula '+ESTADO_MATRICULA.anio+' por nivel y curso</h2>'+
+    '<p class="muted">Cifras ficticias. Elige un nivel para ver sus cursos. Las vacantes son los cupos informados menos los matriculados.</p>'+
+    '<div class="filtros"><label>Nivel<select id="est-nivel"><option value="">Todos los niveles</option>'+ESTADO_MATRICULA.niveles.map(function(n, i){
+      return '<option value="'+i+'">'+esc(n.nivel)+'</option>';
+    }).join("")+'</select></label><button type="button" id="est-bajar">Descargar para Excel</button></div>'+
+    '<div class="tabla"><table role="table" class="cifras" aria-labelledby="est-titulo">'+cabeza(["Nivel o curso"].concat(COLUMNAS_ESTADO))+'<tbody role="rowgroup" id="est-filas"></tbody></table></div>'+
+    '<h3 id="est-motivos">Motivos de no matrícula</h3><p class="muted">Por qué las familias pendientes aún no concretan, según el seguimiento.</p>'+
+    '<div class="tabla"><table role="table" class="cifras" aria-labelledby="est-motivos">'+cabeza(["Motivo","Antiguos sin renovar","SAE sin formalizar"])+'<tbody role="rowgroup">'+
+    ESTADO_MATRICULA.motivos.map(function(m){ return filaCifras(m, ["Antiguos sin renovar","SAE sin formalizar"]); }).join("")+
+    '</tbody></table></div><p id="est-aviso" class="solo-lector" role="status"></p></section>';
+}
+
+function filaCifras(f, columnas){
+  return '<tr role="row"><th role="rowheader" scope="row">'+esc(f[0])+'</th>'+f.slice(1).map(function(v, i){
+    return '<td role="cell" data-col="'+esc(columnas[i])+'">'+miles(v)+'</td>';
+  }).join("")+'</tr>';
+}
+
+function activarEstado(){
+  var nivel = document.getElementById("est-nivel");
+  if(!nivel) return;
+  var conTotal = function(filas){ return filas.concat([["Total"].concat(sumar(filas.map(function(f){ return f.slice(1); })))]); };
+  var pintar = function(){
+    document.getElementById("est-filas").innerHTML = conTotal(filasEstado(nivel.value)).map(function(f){ return filaCifras(f, COLUMNAS_ESTADO); }).join("");
+  };
+  nivel.addEventListener("change", function(){
+    pintar();
+    document.getElementById("est-aviso").textContent = "Tabla actualizada: "+nivel.options[nivel.selectedIndex].text+".";
+  });
+  // La planilla siempre lleva todos los cursos, sin importar el nivel elegido.
+  document.getElementById("est-bajar").addEventListener("click", function(){
+    var cursos = ESTADO_MATRICULA.niveles.reduce(function(t, n, i){ return t.concat(filasEstado(i)); }, []);
+    descargar("estado-matricula-"+ESTADO_MATRICULA.anio+"-ficticio.csv", [["Curso"].concat(COLUMNAS_ESTADO)].concat(conTotal(cursos)));
+  });
+  pintar();
+}
+
+// Filtros del registro. Pendiente = todavía en gestión, sin matricularse ni desistir.
+var FILTROS_CAPTACION = {
+  todos:{nombre:"Nuevos y continuidad", prueba:function(){ return true; }},
+  nuevo:{nombre:"Solo nuevos", prueba:function(r){ return r.tipo === "nuevo"; }},
+  continuidad:{nombre:"Solo continuidad", prueba:function(r){ return r.tipo === "continuidad"; }},
+  antiguos:{nombre:"Antiguos sin renovar", prueba:function(r){ return r.tipo === "continuidad" && enGestion(r); }},
+  sae:{nombre:"SAE sin formalizar", prueba:function(r){ return r.origen === "Asignación SAE" && enGestion(r); }}
+};
+
+function enGestion(r){ return CAPTACION.tipos[r.tipo].cerrados.indexOf(r.estado) < 0; }
+
 function registroCaptacion(){
   var tipos = Object.keys(CAPTACION.tipos).map(function(t){
     return '<option value="'+t+'">'+esc(CAPTACION.tipos[t].nombre)+'</option>';
@@ -136,16 +219,18 @@ function registroCaptacion(){
   return '<section class="panel" aria-labelledby="cap-titulo"><h2 id="cap-titulo">Registro de captación '+CAPTACION.anio+'</h2>'+
     '<p class="muted">Estudiantes nuevos y actuales que podrían continuar. El encargado de matrícula contacta a cada familia y anota el seguimiento. Personas ficticias: lo que agregues o cambies aquí se borra al recargar, así que no escribas datos reales.</p>'+
     '<h3 class="solo-lector">Resumen</h3><div id="cap-resumen" class="datos"></div>'+
-    '<div class="filtros"><label>Mostrar<select id="cap-filtro"><option value="">Nuevos y continuidad</option>'+
-    '<option value="nuevo">Solo nuevos</option><option value="continuidad">Solo continuidad</option></select></label></div>'+
+    '<div class="filtros"><label>Mostrar<select id="cap-filtro">'+Object.keys(FILTROS_CAPTACION).map(function(f){
+      return '<option value="'+f+'">'+FILTROS_CAPTACION[f].nombre+'</option>';
+    }).join("")+'</select></label><button type="button" id="cap-bajar">Descargar para Excel</button></div>'+
     '<div class="tabla"><table role="table" class="captacion" aria-labelledby="cap-titulo"><thead role="rowgroup"><tr role="row">'+
-    ["Estudiante","Tipo","Curso "+CAPTACION.anio,"Origen","Estado","Próxima acción o causa","Última consulta"].map(function(c){
+    ["Estudiante","Tipo y origen","Curso "+CAPTACION.anio,"Estado","Próxima acción o causa","Última consulta"].map(function(c){
       return '<th role="columnheader" scope="col">'+c+'</th>';
     }).join("")+'</tr></thead><tbody role="rowgroup" id="cap-filas"></tbody></table></div>'+
     '<details class="agregar"><summary>Agregar al registro</summary><form id="cap-form" autocomplete="off"><div class="campos">'+
     '<label>Tipo<select name="tipo">'+tipos+'</select></label>'+
     '<label>Estudiante<input name="estudiante" required maxlength="80"></label>'+
     '<label>Apoderado<input name="apoderado" required maxlength="80"></label>'+
+    '<label>Teléfono o correo del apoderado<input name="contacto" maxlength="80"></label>'+
     '<label>Curso '+CAPTACION.anio+'<select name="curso">'+opciones(CAPTACION.cursos)+'</select></label>'+
     '<label>Origen<select name="origen"></select></label>'+
     '<label>Estado<select name="estado"></select></label>'+
@@ -159,7 +244,7 @@ function resumenCaptacion(){
     var tipo = CAPTACION.tipos[t];
     var suyos = CAPTACION.registros.filter(function(r){ return r.tipo === t; });
     var logrados = suyos.filter(function(r){ return r.estado === tipo.logrado; }).length;
-    var abiertos = suyos.filter(function(r){ return tipo.cerrados.indexOf(r.estado) < 0; }).length;
+    var abiertos = suyos.filter(function(r){ return enGestion(r); }).length;
     return dato(tipo.plural, suyos.length, tipo.logrado+": "+logrados+" · En gestión: "+abiertos);
   }).join("");
 }
@@ -168,7 +253,11 @@ function resumenCaptacion(){
 function siguientePaso(r){
   var tipo = CAPTACION.tipos[r.tipo];
   if(r.estado === tipo.perdido) return r.causa ? r.destino+": "+r.causa.toLowerCase() : "Falta anotar la causa";
-  return tipo.cerrados.indexOf(r.estado) < 0 && r.accion ? r.accion : "Sin acción pendiente";
+  return enGestion(r) && r.accion ? r.accion : "Sin acción pendiente";
+}
+
+function pasoYMotivo(r){
+  return esc(siguientePaso(r))+(enGestion(r) && r.motivo ? '<span class="muted">Motivo: '+esc(r.motivo.toLowerCase())+'</span>' : '');
 }
 
 function fechaCorta(iso){ return iso.split("-").reverse().join("-"); }
@@ -190,7 +279,7 @@ function historial(r){
 function fichaSeguimiento(r){
   var tipo = CAPTACION.tipos[r.tipo];
   return '<h2 id="seg-titulo">Seguimiento de '+esc(r.estudiante)+'</h2>'+
-    '<p class="muted">'+esc(tipo.nombre)+' · '+esc(r.curso)+' · Apoderado: '+esc(r.apoderado)+'</p>'+
+    '<p class="muted">'+esc(tipo.nombre)+' · '+esc(r.curso)+' · Apoderado: '+esc(r.apoderado)+' · '+esc(r.contacto || "Sin contacto")+'</p>'+
     historial(r)+
     '<form id="seg-form" class="agregar" autocomplete="off"><h3>Anotar contacto con la familia</h3><div class="campos">'+
     '<label>Fecha<input type="date" name="fecha" required value="'+hoy()+'" max="'+hoy()+'"></label>'+
@@ -199,6 +288,7 @@ function fichaSeguimiento(r){
     '<p id="seg-ayuda" class="muted ancho">Anota solo lo necesario, sin diagnósticos ni detalles de otras personas.</p>'+
     '<label>Resultado<select name="estado">'+opciones(tipo.estados, r.estado)+'</select></label>'+
     '<label data-si="sigue">Próxima acción (opcional)<input name="accion" maxlength="80" value="'+esc(r.accion)+'"></label>'+
+    '<label data-si="sigue">Motivo de no matrícula<select name="motivo"><option value="">Por averiguar</option>'+opciones(CAPTACION.motivos, r.motivo)+'</select></label>'+
     '<label data-si="salida">A dónde se va<select name="destino">'+opciones(SALIDAS.destinos, r.destino || "Sin destino informado")+'</select></label>'+
     '<label data-si="salida">Causa<select name="causa">'+opciones(SALIDAS.causas, r.causa || "Sin causa informada")+'</select></label>'+
     '</div><p id="seg-error" class="err" role="alert"></p><div class="acciones"><button type="submit" class="primary">Guardar anotación</button>'+
@@ -207,15 +297,14 @@ function fichaSeguimiento(r){
 
 function filasCaptacion(filtro){
   return CAPTACION.registros.map(function(r, i){
-    if(filtro && r.tipo !== filtro) return "";
+    if(!FILTROS_CAPTACION[filtro].prueba(r)) return "";
     var tipo = CAPTACION.tipos[r.tipo];
     var celda = function(col, html){ return '<td role="cell" data-col="'+esc(col)+'">'+html+'</td>'; };
-    return '<tr role="row"><th role="rowheader" scope="row">'+esc(r.estudiante)+'<span class="muted">Apoderado: '+esc(r.apoderado)+'</span></th>'+
-      celda("Tipo", esc(tipo.nombre))+
+    return '<tr role="row"><th role="rowheader" scope="row">'+esc(r.estudiante)+'<span class="muted">Apoderado: '+esc(r.apoderado)+'</span><span class="muted">'+esc(r.contacto || "Sin contacto")+'</span></th>'+
+      celda("Tipo y origen", esc(tipo.nombre)+'<span class="muted">'+esc(r.origen)+'</span>')+
       celda("Curso "+CAPTACION.anio, esc(r.curso))+
-      celda("Origen", esc(r.origen))+
       celda("Estado", '<select data-fila="'+i+'" aria-label="Estado de '+esc(r.estudiante)+'">'+opciones(tipo.estados, r.estado)+'</select>')+
-      celda("Próxima acción o causa", esc(siguientePaso(r)))+
+      celda("Próxima acción o causa", pasoYMotivo(r))+
       celda("Última consulta", '<span class="ultima">'+((r.seguimiento || []).length ? fechaCorta(r.seguimiento[0].fecha) : "Sin consultas")+'</span><button type="button" data-seguir="'+i+'" aria-label="Seguimiento de '+esc(r.estudiante)+'">'+
         "Seguimiento"+'</button>')+'</tr>';
   }).join("");
@@ -236,11 +325,20 @@ function activarCaptacion(){
     listar();
     aviso.textContent = "Se muestran "+filas.rows.length+" registros.";
   });
+  document.getElementById("cap-bajar").addEventListener("click", function(){
+    var visibles = CAPTACION.registros.filter(FILTROS_CAPTACION[filtro.value].prueba);
+    descargar("captacion-"+CAPTACION.anio+"-ficticio.csv", [["Estudiante","Apoderado","Contacto","Tipo","Curso","Origen","Estado","Próxima acción o causa","Motivo de no matrícula","Última consulta","Gestiones"]].concat(visibles.map(function(r){
+      var notas = r.seguimiento || [];
+      return [r.estudiante, r.apoderado, r.contacto, CAPTACION.tipos[r.tipo].nombre, r.curso, r.origen, r.estado, siguientePaso(r), enGestion(r) ? r.motivo : "",
+        notas.length ? fechaCorta(notas[0].fecha) : "", notas.map(function(n){ return fechaCorta(n.fecha)+" "+n.medio+": "+n.nota; }).join(" | ")];
+    })));
+    aviso.textContent = "Se descargaron "+visibles.length+" registros, según lo que muestra la tabla.";
+  });
   // Al cambiar el estado no se vuelve a dibujar la tabla, para no perder el foco del teclado.
   filas.addEventListener("change", function(e){
     var r = CAPTACION.registros[e.target.dataset.fila];
     r.estado = e.target.value;
-    e.target.closest("tr").querySelector('[data-col="Próxima acción o causa"]').textContent = siguientePaso(r);
+    e.target.closest("tr").querySelector('[data-col="Próxima acción o causa"]').innerHTML = pasoYMotivo(r);
     resumir();
     aviso.textContent = r.estudiante+" quedó en «"+r.estado+"».";
   });
@@ -252,7 +350,7 @@ function activarCaptacion(){
   form.addEventListener("submit", function(e){
     e.preventDefault();
     var r = {};
-    ["tipo","estudiante","apoderado","curso","origen","estado","accion"].forEach(function(k){ r[k] = form.elements[k].value.trim(); });
+    ["tipo","estudiante","apoderado","contacto","curso","origen","estado","accion"].forEach(function(k){ r[k] = form.elements[k].value.trim(); });
     var falta = ["estudiante","apoderado"].filter(function(k){ return !r[k]; })[0];
     if(falta){
       aviso.textContent = "Falta el nombre del "+falta+".";
@@ -260,7 +358,7 @@ function activarCaptacion(){
       return;
     }
     CAPTACION.registros.unshift(r);
-    if(filtro.value && filtro.value !== r.tipo) filtro.value = "";
+    if(!FILTROS_CAPTACION[filtro.value].prueba(r)) filtro.value = "todos";
     resumir();
     listar();
     form.reset();
@@ -276,10 +374,11 @@ function abrirSeguimiento(i, alGuardar){
   var r = CAPTACION.registros[i], dialogo = document.getElementById("seg");
   dialogo.innerHTML = fichaSeguimiento(r);
   var form = document.getElementById("seg-form"), campos = form.elements;
-  // La próxima acción sirve si la familia sigue; el destino y la causa, si se va.
+  // Próxima acción y motivo de no matrícula, mientras siga en gestión; destino y causa, si se va.
   var segunResultado = function(){
-    var sale = campos.estado.value === CAPTACION.tipos[r.tipo].perdido;
-    form.querySelectorAll("[data-si]").forEach(function(l){ l.hidden = (l.dataset.si === "salida") !== sale; });
+    var tipo = CAPTACION.tipos[r.tipo], estado = campos.estado.value;
+    var caso = estado === tipo.perdido ? "salida" : estado === tipo.logrado ? "" : "sigue";
+    form.querySelectorAll("[data-si]").forEach(function(l){ l.hidden = l.dataset.si !== caso; });
   };
   var cerrar = function(){
     dialogo.close();
@@ -300,7 +399,10 @@ function abrirSeguimiento(i, alGuardar){
     if(r.estado === CAPTACION.tipos[r.tipo].perdido){
       r.destino = campos.destino.value;
       r.causa = campos.causa.value;
-    } else r.accion = campos.accion.value.trim();
+    } else {
+      r.accion = campos.accion.value.trim();
+      r.motivo = campos.motivo.value;
+    }
     r.seguimiento = [{fecha:campos.fecha.value, medio:campos.medio.value, nota:nota, estado:r.estado}].concat(r.seguimiento || []);
     r.seguimiento.sort(function(a, b){ return b.fecha.localeCompare(a.fecha); });
     alGuardar("Se guardó la anotación de "+r.estudiante+".");
@@ -418,6 +520,7 @@ document.addEventListener("DOMContentLoaded", function(){
   else if(pag === "estructuracion") c.innerHTML = estructuracion();
   else if(pag === "modulo") c.innerHTML = vistaModulo(MODULOS.filter(function(m){ return m.id === document.body.dataset.modulo; })[0]);
   activarPanel();
+  activarEstado();
   activarCaptacion();
   activarSalidas();
 });

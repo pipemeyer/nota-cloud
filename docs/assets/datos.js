@@ -95,6 +95,8 @@ var MODULOS = [
       "Montos según el perfil: ingresos y morosidad aparecen solo con permiso financiero.",
       "Panel de Admisión: cupos informados y matriculados, y estudiantes nuevos por SAE y por otras vías. Sin importes.",
       "Admisión: formulario web propio con aviso de privacidad, bandeja del encargado e importación de los resultados del SAE.",
+      "Estado de matrícula por nivel y curso: cupos informados, matriculados, pendientes y vacantes, con descarga para Excel. Es la información que hoy se pide a los colegios en una planilla.",
+      "Nóminas de pendientes: antiguos sin renovar y asignados por SAE sin formalizar, con el contacto del apoderado, las gestiones realizadas y el motivo de no matrícula.",
       "Registro de captación: una fila por estudiante, nuevo o de continuidad, con contacto, curso, origen, estado y próxima acción. Registrar el interés no asigna un cupo ni reemplaza la postulación en el SAE.",
       "Seguimiento: el encargado de matrícula contacta a la familia y anota fecha, medio, lo conversado, el resultado y la próxima acción. El registro muestra la fecha de la última consulta. Si el estudiante se va, registra el destino (otro colegio o exámenes libres) y la causa.",
       "Gráficos de salidas: cuántos estudiantes se van cada año, a dónde y por qué, separando a quienes no renovaron de quienes se retiraron durante el año.",
@@ -115,7 +117,9 @@ var MODULOS = [
     pendientes:[
       "Confirmar dos roles que la propuesta no menciona.",
       "Renovación de antiguos: la propuesta la muestra en Admisión y aquí quedó en Matrícula. Confirmar dónde y cómo se gestiona.",
-      "Registro de captación: confirmar los estados, los orígenes y si el encargado de matrícula también sigue a los nuevos o lo hace el de admisión.",
+      "Registro de captación: confirmar los estados, los orígenes, los motivos de no matrícula y quién sigue a cada familia: el encargado de matrícula o el de admisión.",
+      "Vacantes: aquí son los cupos menos los matriculados. Confirmar si también se descuentan las matrículas pendientes.",
+      "Contacto de los apoderados: definir quién lo ve y quién puede descargar las nóminas.",
       "Salidas: acordar la lista de destinos y causas, y desde cuántos casos se muestra, para no identificar a un estudiante cuando son muy pocos.",
       "Formulario web: precisar cómo llega cada contacto a la plataforma y qué hace ahí el encargado de admisión.",
       "Conciliar nóminas: aclarar qué información se compara y para qué.",
@@ -272,6 +276,36 @@ var PANEL_MATRICULA = {
   }
 };
 
+// Estado de matrícula ficticio por nivel y curso. Los totales coinciden con PANEL_MATRICULA.
+// Cada curso: [letra, cupos, matriculados, antiguos sin renovar, asignados SAE sin formalizar].
+// motivos: [motivo, antiguos sin renovar, asignados SAE sin formalizar].
+var ESTADO_MATRICULA = {
+  anio:"2027",
+  niveles:[
+    {nivel:"Prekínder", cursos:[["A",32,29,0,2], ["B",32,30,0,2]]},
+    {nivel:"Kínder", cursos:[["A",32,26,3,2], ["B",32,28,2,1]]},
+    {nivel:"1° básico", cursos:[["A",32,28,2,2], ["B",32,28,1,1]]},
+    {nivel:"2° básico", cursos:[["A",32,29,1,0], ["B",32,29,3,0]]},
+    {nivel:"3° básico", cursos:[["A",32,27,1,0], ["B",32,27,3,0]]},
+    {nivel:"4° básico", cursos:[["A",32,30,1,0], ["B",32,29,1,0]]},
+    {nivel:"5° básico", cursos:[["A",32,29,3,0], ["B",32,31,1,0]]},
+    {nivel:"6° básico", cursos:[["A",32,31,1,0], ["B",32,30,2,0]]},
+    {nivel:"7° básico", cursos:[["A",32,29,2,1], ["B",32,28,3,1], ["C",32,30,1,1]]},
+    {nivel:"8° básico", cursos:[["A",32,30,1,0], ["B",32,29,1,0]]},
+    {nivel:"I medio", cursos:[["A",32,29,1,1], ["B",32,30,1,1], ["C",32,28,2,1]]},
+    {nivel:"II medio", cursos:[["A",32,29,2,0], ["B",32,28,2,0]]},
+    {nivel:"III medio", cursos:[["A",32,29,1,0], ["B",32,27,1,0]]},
+    {nivel:"IV medio", cursos:[["A",32,30,1,0], ["B",32,29,2,0]]}
+  ],
+  motivos:[
+    ["Sin respuesta de la familia",15,5],
+    ["Faltan documentos",11,4],
+    ["Espera cupo en otro colegio",7,4],
+    ["Razones económicas",8,1],
+    ["Sin motivo informado",5,2]
+  ]
+};
+
 // Registro de captación: personas ficticias. Cada tipo tiene sus propios orígenes y estados.
 // logrado: estado que cuenta como matrícula formalizada en el resumen.
 // cerrados: estados sin gestión pendiente. perdido: estado que pide destino y causa.
@@ -288,27 +322,32 @@ var CAPTACION = {
       origenes:["Nómina de vigentes"],
       estados:["Por contactar","En duda","Confirma continuidad","Faltan documentos","Renovado","No continúa"]}
   },
+  // Por qué la familia aún no concreta la matrícula, mientras sigue en gestión.
+  motivos:ESTADO_MATRICULA.motivos.map(function(m){ return m[0]; }),
   registros:[
-    {tipo:"nuevo", estudiante:"Emilia Rojas", apoderado:"Carolina Soto", curso:"4° básico", origen:"Formulario web", estado:"Interesado", accion:"Llamar para orientar"},
-    {tipo:"nuevo", estudiante:"Martín Pérez", apoderado:"Javier Díaz", curso:"1° básico", origen:"Asignación SAE", estado:"Faltan documentos", accion:"Pedir certificado de nacimiento",
+    {tipo:"nuevo", estudiante:"Emilia Rojas", apoderado:"Carolina Soto", contacto:"9 0000 0001", curso:"4° básico", origen:"Formulario web", estado:"Interesado", accion:"Llamar para orientar"},
+    {tipo:"nuevo", estudiante:"Martín Pérez", apoderado:"Javier Díaz", contacto:"9 0000 0002", curso:"1° básico", origen:"Asignación SAE", estado:"Faltan documentos", accion:"Pedir certificado de nacimiento", motivo:"Faltan documentos",
       seguimiento:[{fecha:"2026-12-21", medio:"Correo", nota:"Se envió la lista de documentos que faltan.", estado:"Faltan documentos"}]},
-    {tipo:"nuevo", estudiante:"Antonia Muñoz", apoderado:"Daniela Soto", curso:"I medio", origen:"Puertas abiertas", estado:"Visita agendada", accion:"Recibir a la familia",
+    {tipo:"nuevo", estudiante:"Agustina Pino", apoderado:"Laura Vega", contacto:"apoderado3@example.org", curso:"7° básico", origen:"Asignación SAE", estado:"Contactado", accion:"Volver a llamar", motivo:"Espera cupo en otro colegio",
+      seguimiento:[{fecha:"2026-12-23", medio:"Teléfono", nota:"La familia espera respuesta de otro colegio antes de decidir.", estado:"Contactado"}]},
+    {tipo:"nuevo", estudiante:"Matías Vera", apoderado:"Pedro Vera", contacto:"9 0000 0004", curso:"2° básico", origen:"Anótate en la Lista", estado:"Interesado", accion:"Avisar si hay vacante"},
+    {tipo:"nuevo", estudiante:"Antonia Muñoz", apoderado:"Daniela Soto", contacto:"9 0000 0005", curso:"I medio", origen:"Puertas abiertas", estado:"Visita agendada", accion:"Recibir a la familia",
       seguimiento:[{fecha:"2026-12-22", medio:"Teléfono", nota:"La familia quiere conocer el colegio. Se agenda visita.", estado:"Visita agendada"}]},
-    {tipo:"nuevo", estudiante:"Tomás Vidal", apoderado:"Paula Reyes", curso:"Kínder", origen:"Asignación SAE", estado:"Matriculado", accion:"",
+    {tipo:"nuevo", estudiante:"Tomás Vidal", apoderado:"Paula Reyes", contacto:"apoderado6@example.org", curso:"Kínder", origen:"Asignación SAE", estado:"Matriculado", accion:"",
       seguimiento:[{fecha:"2026-12-17", medio:"Visita al colegio", nota:"Entregó los documentos y firmó la matrícula.", estado:"Matriculado"}]},
-    {tipo:"continuidad", estudiante:"Sofía Lagos", apoderado:"Andrés Lagos", curso:"5° básico", origen:"Nómina de vigentes", estado:"Renovado", accion:"",
+    {tipo:"continuidad", estudiante:"Sofía Lagos", apoderado:"Andrés Lagos", contacto:"9 0000 0007", curso:"5° básico", origen:"Nómina de vigentes", estado:"Renovado", accion:"",
       seguimiento:[{fecha:"2026-12-14", medio:"Correo", nota:"Confirma que continúa y firma la renovación.", estado:"Renovado"}]},
-    {tipo:"continuidad", estudiante:"Lucas González", apoderado:"Marta Ruiz", curso:"7° básico", origen:"Nómina de vigentes", estado:"En duda", accion:"Agendar entrevista",
+    {tipo:"continuidad", estudiante:"Lucas González", apoderado:"Marta Ruiz", contacto:"9 0000 0008", curso:"7° básico", origen:"Nómina de vigentes", estado:"En duda", accion:"Agendar entrevista", motivo:"Razones económicas",
       seguimiento:[
         {fecha:"2026-12-18", medio:"Teléfono", nota:"El apoderado pide conversar sobre el arancel antes de decidir.", estado:"En duda"}
       ]},
-    {tipo:"continuidad", estudiante:"Isidora Fuentes", apoderado:"Rodrigo Fuentes", curso:"II medio", origen:"Nómina de vigentes", estado:"Por contactar", accion:"Enviar encuesta de continuidad"},
-    {tipo:"continuidad", estudiante:"Benjamín Mora", apoderado:"Elena Castro", curso:"3° básico", origen:"Nómina de vigentes", estado:"No continúa", accion:"", destino:"Otro colegio", causa:"Cambio de domicilio",
+    {tipo:"continuidad", estudiante:"Isidora Fuentes", apoderado:"Rodrigo Fuentes", contacto:"apoderado9@example.org", curso:"II medio", origen:"Nómina de vigentes", estado:"Por contactar", accion:"Enviar encuesta de continuidad"},
+    {tipo:"continuidad", estudiante:"Benjamín Mora", apoderado:"Elena Castro", contacto:"9 0000 0010", curso:"3° básico", origen:"Nómina de vigentes", estado:"No continúa", accion:"", destino:"Otro colegio", causa:"Cambio de domicilio",
       seguimiento:[
         {fecha:"2026-12-15", medio:"Entrevista", nota:"La familia confirma que se muda y ya tiene cupo en otro colegio.", estado:"No continúa"},
         {fecha:"2026-12-02", medio:"Teléfono", nota:"La apoderada cuenta que evalúan cambiarse de comuna. Se agenda entrevista.", estado:"En duda"}
       ]},
-    {tipo:"continuidad", estudiante:"Josefa Araya", apoderado:"Miguel Araya", curso:"III medio", origen:"Nómina de vigentes", estado:"No continúa", accion:"", destino:"Exámenes libres", causa:"Necesita otra modalidad de estudio",
+    {tipo:"continuidad", estudiante:"Josefa Araya", apoderado:"Miguel Araya", contacto:"9 0000 0011", curso:"III medio", origen:"Nómina de vigentes", estado:"No continúa", accion:"", destino:"Exámenes libres", causa:"Necesita otra modalidad de estudio",
       seguimiento:[
         {fecha:"2026-12-10", medio:"Entrevista", nota:"Rendirá exámenes libres porque sus horarios de entrenamiento no calzan con la jornada.", estado:"No continúa"}
       ]}

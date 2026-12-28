@@ -73,7 +73,7 @@ thead tr:last-child th{border-bottom:0.5px solid var(--line)}
 .dato summary{color:var(--accent);cursor:pointer;font-size:14px;padding:6px 0}
 .dato ul{font-size:14px}
 .solo-lector{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
-.captacion tbody th .muted{display:block;font-weight:400}
+.captacion tbody th .muted{display:block;overflow-wrap:anywhere;font-weight:400}
 .captacion select,.agregar select,.agregar input,.agregar textarea{display:block;font:inherit;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--muted);border-radius:8px;background:var(--card);color:var(--text)}
 .captacion select{font-size:14px;min-width:162px;padding-left:8px;padding-right:4px}
 .agregar{margin-top:12px}
@@ -117,3 +117,9 @@ p.ancho{margin:-6px 0 0}
 .acciones{display:flex;gap:10px}
 .ultima{display:block;margin-bottom:4px;white-space:nowrap}
 @media (max-width:700px){.captacion td button{grid-column:2}}
+.filtros{align-items:flex-end}
+.filtros button{min-height:44px}
+.captacion td .muted{display:block}
+@media (max-width:700px){.captacion td .muted{grid-column:2}}
+@media (min-width:701px){.cifras td,.cifras thead th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}}
+#est-filas tr:last-child th,#est-filas tr:last-child td{font-weight:600}
