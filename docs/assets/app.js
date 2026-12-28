@@ -324,7 +324,7 @@ function datosMatricula(anio, conMontos){
     dato("Nuevos por SAE", d.saeMatriculados+" de "+d.saeAsignados, "Matriculados, del total asignado")+
     dato("Nuevos por otras vías", d.otrasVias, "Con origen y respaldo")+
     '</div>'+
-    '<h3>Matrícula</h3><p class="muted">Renovación y formalización de nuevos y antiguos, y seguimiento. A cargo del encargado de matrícula y del director.</p><div class="datos">'+
+    '<h3>Matrícula</h3><p class="muted">Renovación y formalización de nuevos y antiguos. A cargo del encargado de matrícula y del director.</p><div class="datos">'+
     dato("Matrícula vigente "+anio, miles(d.vigente), d.cerrado ? "Estudiantes al cierre del año" : "Estudiantes a la fecha de consulta")+
     dato("Capacidad / cupos informados", miles(d.capacidad)+" / "+miles(d.cupos), "Informados al Mineduc para "+anio)+
     dato("Renovación de antiguos", d.renovados+" de "+d.porRenovar, (d.porRenovar - d.renovados)+(d.renovacionCerrada ? " no renovaron" : " pendientes"))+
