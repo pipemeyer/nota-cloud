@@ -149,7 +149,7 @@ function descargar(nombre, filas){
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
 }
 
-var COLUMNAS_ESTADO = ["Cupos informados","Matriculados","Antiguos sin renovar","SAE sin formalizar","Vacantes"];
+var COLUMNAS_ESTADO = ["Cupos informados","Matriculados","Antiguos sin renovar","SAE sin formalizar","Vacantes","% ocupado"];
 
 function sumar(filas){
   return filas.reduce(function(t, f){ return t.map(function(n, i){ return n + f[i]; }); }, filas[0].map(function(){ return 0; }));
@@ -199,7 +199,7 @@ function estadoMatricula(){
     return '<thead role="rowgroup"><tr role="row">'+cols.map(function(c){ return '<th role="columnheader" scope="col">'+esc(c)+'</th>'; }).join("")+'</tr></thead>';
   };
   return monitoreoMatricula()+'<section class="panel" aria-labelledby="est-titulo"><h2 id="est-titulo">Estado de matrícula '+ESTADO_MATRICULA.anio+' por nivel y curso</h2>'+
-    '<p class="muted">Cifras ficticias. Elige un nivel para ver sus cursos. Las vacantes son los cupos informados menos los matriculados.</p>'+
+    '<p class="muted">Cifras ficticias. Elige un nivel para ver sus cursos. Cada curso tiene un cupo aproximado de 45. Las vacantes son los cupos menos los matriculados, y el % ocupado cuenta solo a los matriculados.</p>'+
     '<div class="filtros"><label>Nivel<select id="est-nivel"><option value="">Todos los niveles</option>'+ESTADO_MATRICULA.niveles.map(function(n, i){
       return '<option value="'+i+'">'+esc(n.nivel)+'</option>';
     }).join("")+'</select></label><button type="button" id="est-bajar">Descargar para Excel</button></div>'+
@@ -224,8 +224,10 @@ function activarEstado(){
   var nivel = document.getElementById("est-nivel");
   if(!nivel) return;
   var conTotal = function(filas){ return filas.concat([["Total"].concat(sumar(filas.map(function(f){ return f.slice(1); })))]); };
+  // El porcentaje se calcula después de sumar, para que el total también sea correcto.
+  var conOcupacion = function(filas){ return conTotal(filas).map(function(f){ return f.concat(porcentaje(f[2], f[1])); }); };
   var pintar = function(){
-    document.getElementById("est-filas").innerHTML = conTotal(filasEstado(nivel.value)).map(function(f){ return filaCifras(f, COLUMNAS_ESTADO); }).join("");
+    document.getElementById("est-filas").innerHTML = conOcupacion(filasEstado(nivel.value)).map(function(f){ return filaCifras(f, COLUMNAS_ESTADO); }).join("");
   };
   var via = document.getElementById("est-via");
   var pintarSituacion = function(){
@@ -244,7 +246,7 @@ function activarEstado(){
   // La planilla siempre lleva todos los cursos, sin importar el nivel elegido.
   document.getElementById("est-bajar").addEventListener("click", function(){
     var cursos = ESTADO_MATRICULA.niveles.reduce(function(t, n, i){ return t.concat(filasEstado(i)); }, []);
-    descargar("estado-matricula-"+ESTADO_MATRICULA.anio+"-ficticio.csv", [["Curso"].concat(COLUMNAS_ESTADO)].concat(conTotal(cursos)));
+    descargar("estado-matricula-"+ESTADO_MATRICULA.anio+"-ficticio.csv", [["Curso"].concat(COLUMNAS_ESTADO)].concat(conOcupacion(cursos)));
   });
   pintar();
 }

@@ -95,7 +95,7 @@ var MODULOS = [
       "Montos según el perfil: ingresos y morosidad aparecen solo con permiso financiero.",
       "Panel de Admisión: cupos informados y matriculados, y estudiantes nuevos por SAE y por otras vías. Sin importes.",
       "Admisión: formulario web propio con aviso de privacidad, bandeja del encargado e importación de los resultados del SAE.",
-      "Estado de matrícula por nivel y curso: cupos informados, matriculados, pendientes y vacantes, con descarga para Excel. Es la información que hoy se pide a los colegios en una planilla.",
+      "Estado de matrícula por nivel y curso: cupos informados, matriculados, pendientes, vacantes y porcentaje ocupado, con descarga para Excel. Es la información que hoy se pide a los colegios en una planilla.",
       "Nóminas de pendientes: antiguos sin renovar y asignados por SAE sin formalizar, con el contacto del apoderado, las gestiones realizadas y el motivo de no matrícula.",
       "Registro de captación: una fila por estudiante, nuevo o de continuidad, con contacto, curso, origen, estado y próxima acción. Registrar el interés no asigna un cupo ni reemplaza la postulación en el SAE.",
       "Seguimiento: cada gestión queda con fecha, responsable, medio, lo conversado, el resultado, la próxima acción y su fecha de cumplimiento. El registro muestra la fecha de la última consulta. Si el estudiante se va, se anota el destino (otro colegio o exámenes libres) y la causa.",
@@ -122,6 +122,7 @@ var MODULOS = [
       "Confirmar dos roles que la propuesta no menciona.",
       "Renovación de antiguos: la propuesta la muestra en Admisión y aquí quedó en Matrícula. Confirmar dónde y cómo se gestiona.",
       "Registro de captación: confirmar los estados, los orígenes, los motivos de no matrícula y quién sigue a cada familia. La propuesta de monitoreo dice admisión y profesor jefe; también se planteó el encargado de matrícula.",
+      "Cupo por curso: se usan 45 estudiantes como aproximación. Cargar el cupo real de cada curso.",
       "Vacantes: aquí son los cupos menos los matriculados. Confirmar si también se descuentan las matrículas pendientes.",
       "Contacto de los apoderados: definir quién lo ve y quién puede descargar las nóminas.",
       "Salidas: acordar la lista de destinos y causas, y desde cuántos casos se muestra, para no identificar a un estudiante cuando son muy pocos.",
@@ -265,15 +266,15 @@ var MODULOS = [
 var PANEL_MATRICULA = {
   inicial:"2026",
   anios:{
-    "2025":{cerrado:true, renovacionCerrada:true, vigente:838, capacidad:1000, cupos:940, proyeccion:821, becados:58, montoBecas:32625000, arancel:750000,
-      cursosInformados:30, morosidad:6200000, saeAsignados:66, saeMatriculados:55, otrasVias:14, porRenovar:812, renovados:790,
+    "2025":{cerrado:true, renovacionCerrada:true, vigente:838, capacidad:990, cupos:940, proyeccion:821, becados:58, montoBecas:32625000, arancel:750000,
+      cursosInformados:22, morosidad:6200000, saeAsignados:66, saeMatriculados:55, otrasVias:14, porRenovar:812, renovados:790,
       docsGenerados:859, docsFirmados:859,
       retiros:[["2° básico B",3],["5° básico A",4],["8° básico B",4],["I medio B",6],["III medio A",4]]},
-    "2026":{renovacionCerrada:true, vigente:850, capacidad:1000, cupos:950, proyeccion:832, becados:64, montoBecas:37440000, arancel:780000,
-      cursosInformados:30, morosidad:18400000, saeAsignados:70, saeMatriculados:58, otrasVias:14, porRenovar:821, renovados:796,
+    "2026":{renovacionCerrada:true, vigente:850, capacidad:990, cupos:950, proyeccion:832, becados:64, montoBecas:37440000, arancel:780000,
+      cursosInformados:22, morosidad:18400000, saeAsignados:70, saeMatriculados:58, otrasVias:14, porRenovar:821, renovados:796,
       docsGenerados:868, docsFirmados:868,
       retiros:[["1° básico A",3],["4° básico B",2],["7° básico A",4],["I medio A",5],["II medio B",3],["III medio A",1]]},
-    "2027":{vigente:866, capacidad:1000, cupos:960, proyeccion:null, becados:61, montoBecas:36600000, arancel:800000,
+    "2027":{vigente:866, capacidad:990, cupos:990, proyeccion:null, becados:61, montoBecas:36600000, arancel:800000,
       cursosInformados:null, morosidad:0, saeAsignados:80, saeMatriculados:64, otrasVias:16, porRenovar:832, renovados:786,
       docsGenerados:940, docsFirmados:866,
       retiros:[]}
@@ -281,6 +282,7 @@ var PANEL_MATRICULA = {
 };
 
 // Estado de matrícula ficticio por nivel y curso. Los totales coinciden con PANEL_MATRICULA.
+// Cupo aproximado por curso: 45 estudiantes.
 // Cada curso: [letra, cupos, matriculados, antiguos sin renovar, asignados SAE sin formalizar].
 // previo: matriculados de ese nivel en 2026.
 // continuidad y sae: pendientes por situación, en el orden de ESTADO_MATRICULA.situaciones.
@@ -289,33 +291,33 @@ var ESTADO_MATRICULA = {
   anio:"2027",
   situaciones:["En contacto","Acuerdo de reserva","Indecisión","Caso borde","Cambio por fuerza mayor"],
   niveles:[
-    {nivel:"Prekínder", previo:56, cursos:[["A",32,29,0,2], ["B",32,30,0,2]],
+    {nivel:"Prekínder", previo:33, cursos:[["A",45,36,0,4]],
       continuidad:[0,0,0,0,0], sae:[3,1,0,0,0]},
-    {nivel:"Kínder", previo:58, cursos:[["A",32,26,3,2], ["B",32,28,2,1]],
+    {nivel:"Kínder", previo:40, cursos:[["A",45,36,5,3]],
       continuidad:[3,2,0,0,0], sae:[2,1,0,0,0]},
-    {nivel:"1° básico", previo:54, cursos:[["A",32,28,2,2], ["B",32,28,1,1]],
+    {nivel:"1° básico", previo:78, cursos:[["A",45,40,2,1], ["B",45,40,1,2]],
       continuidad:[1,1,1,0,0], sae:[1,1,0,0,1]},
-    {nivel:"2° básico", previo:57, cursos:[["A",32,29,1,0], ["B",32,29,3,0]],
+    {nivel:"2° básico", previo:74, cursos:[["A",45,39,2,0], ["B",45,36,2,0]],
       continuidad:[1,2,0,0,1], sae:[0,0,0,0,0]},
-    {nivel:"3° básico", previo:57, cursos:[["A",32,27,1,0], ["B",32,27,3,0]],
+    {nivel:"3° básico", previo:38, cursos:[["A",45,35,4,0]],
       continuidad:[3,0,1,0,0], sae:[0,0,0,0,0]},
-    {nivel:"4° básico", previo:55, cursos:[["A",32,30,1,0], ["B",32,29,1,0]],
+    {nivel:"4° básico", previo:78, cursos:[["A",45,41,1,0], ["B",45,41,1,0]],
       continuidad:[1,0,1,0,0], sae:[0,0,0,0,0]},
-    {nivel:"5° básico", previo:58, cursos:[["A",32,29,3,0], ["B",32,31,1,0]],
+    {nivel:"5° básico", previo:36, cursos:[["A",45,38,4,0]],
       continuidad:[2,2,0,0,0], sae:[0,0,0,0,0]},
-    {nivel:"6° básico", previo:63, cursos:[["A",32,31,1,0], ["B",32,30,2,0]],
+    {nivel:"6° básico", previo:42, cursos:[["A",45,40,3,0]],
       continuidad:[2,1,0,0,0], sae:[0,0,0,0,0]},
-    {nivel:"7° básico", previo:82, cursos:[["A",32,29,2,1], ["B",32,28,3,1], ["C",32,30,1,1]],
+    {nivel:"7° básico", previo:70, cursos:[["A",45,38,3,1], ["B",45,37,3,2]],
       continuidad:[2,3,1,0,0], sae:[1,0,2,0,0]},
-    {nivel:"8° básico", previo:58, cursos:[["A",32,30,1,0], ["B",32,29,1,0]],
+    {nivel:"8° básico", previo:83, cursos:[["A",45,42,1,0], ["B",45,42,1,0]],
       continuidad:[1,1,0,0,0], sae:[0,0,0,0,0]},
-    {nivel:"I medio", previo:81, cursos:[["A",32,29,1,1], ["B",32,30,1,1], ["C",32,28,2,1]],
+    {nivel:"I medio", previo:75, cursos:[["A",45,41,2,1], ["B",45,40,2,2]],
       continuidad:[1,1,1,1,0], sae:[1,1,0,0,1]},
-    {nivel:"II medio", previo:60, cursos:[["A",32,29,2,0], ["B",32,28,2,0]],
+    {nivel:"II medio", previo:85, cursos:[["A",45,41,2,0], ["B",45,41,2,0]],
       continuidad:[2,1,1,0,0], sae:[0,0,0,0,0]},
-    {nivel:"III medio", previo:53, cursos:[["A",32,29,1,0], ["B",32,27,1,0]],
+    {nivel:"III medio", previo:78, cursos:[["A",45,40,1,0], ["B",45,41,1,0]],
       continuidad:[0,0,2,0,0], sae:[0,0,0,0,0]},
-    {nivel:"IV medio", previo:58, cursos:[["A",32,30,1,0], ["B",32,29,2,0]],
+    {nivel:"IV medio", previo:40, cursos:[["A",45,41,3,0]],
       continuidad:[1,1,0,1,0], sae:[0,0,0,0,0]}
   ],
   motivos:[
