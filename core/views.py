@@ -34,6 +34,8 @@ def inicio(request):
         return redirect("privacidad:solicitudes")
     if request.user.has_perm("privacidad.view_datopersonal"):
         return redirect("privacidad:inventario")
+    if request.user.has_perm("matricula.view_registro"):
+        return redirect("matricula:resumen")
     return redirect("privacidad:matriz_permisos")
 
 

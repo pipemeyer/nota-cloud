@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block titulo %}Matrícula {{ anio }}{% endblock %}
+{% block contenido %}
+<h1>Matrícula {{ anio }}{% if colegio %} · {{ colegio }}{% elif red %} · Toda la red{% endif %}</h1>
+<p class="bajada">Lo importante del proceso. El detalle está en las tablas.</p>
+{% include "matricula/_etapa.html" %}
+{% if not colegios %}<p class="aviso">Tu cuenta todavía no tiene un colegio asignado. Pídelo a quien administra el sistema.</p>{% else %}
+
+<form class="filtros" method="get">
+  {% include "matricula/_alcance.html" %}
+  <button type="submit">Filtrar</button>
+</form>
+
+{% url 'matricula:registros' as url_registros %}
+<div class="tarjetas">
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=listos"><b>{{ totales.matriculados }}</b><span>matriculados de {{ totales.potenciales }} potenciales ({{ avance }}%)</span></a>
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=renovar"><b>{{ totales.antiguos }}</b><span>antiguos sin renovar</span></a>
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=sae"><b>{{ totales.sae }}</b><span>SAE sin formalizar</span></a>
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=direccion"><b>{{ totales.direccion }}</b><span>casos derivados a Dirección</span></a>
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&vencidos=1"><b>{{ totales.vencidos }}</b><span>próximas acciones vencidas</span></a>
+  <a class="tarjeta" href="{% url 'matricula:tablas' %}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}#cursos"><b>{{ ocupacion }}%</b><span>del cupo ocupado{% if totales.vacantes is not None %}, {{ totales.vacantes }} vacantes informadas{% endif %}</span></a>
+</div>
+{% if prioridades %}<p><strong>Niveles con más pendientes:</strong> {% for p in prioridades %}{{ p.nombre }} ({{ p.pendientes }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+{% if totales.sin_consultas %}<p class="aviso">Nadie ha contactado todavía a {{ totales.sin_consultas }} familia{{ totales.sin_consultas|pluralize }} con el proceso abierto. Aparecen primero en el <a href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}">registro</a>.</p>{% endif %}
+
+{% if red %}
+<h2>Los {{ red|length }} colegios de la red</h2>
+<div class="tabla"><table>
+  <thead><tr><th>Colegio</th><th>Avance</th><th>Matriculados</th><th>Pendientes</th><th>% ocupado</th><th>En Dirección</th><th>Vencidas</th></tr></thead>
+  <tbody>
+  {% for f in red %}
+    <tr><td><a href="?anio={{ anio }}&colegio={{ f.colegio.pk }}">{{ f.colegio }}</a></td>
+    {% if f.avance is None %}<td colspan="6"><span class="gris">Sin estudiantes registrados</span></td>
+    {% else %}<td>{{ f.avance }}% <progress max="100" value="{{ f.avance }}" aria-hidden="true"></progress></td><td>{{ f.matriculados }} de {{ f.potenciales }}</td><td>{{ f.pendientes }}</td>
+      <td>{% if f.ocupacion is None %}—{% else %}{{ f.ocupacion }}%{% endif %}</td><td>{{ f.direccion }}</td><td>{{ f.vencidos }}</td>{% endif %}</tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="muted">Primero van los de menor avance. Elige un colegio para ver su detalle.</p>
+{% endif %}
+<p><a href="{% url 'matricula:tablas' %}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}">Ver las tablas completas por nivel y por curso</a></p>
+
+<h2>Por qué se van</h2>
+<div class="graficos">
+  <div>
+    <h3 id="sal-anios">Salidas por año</h3>
+    <p class="leyenda muted"><span><i class="retiros"></i>Se retiraron en el año</span><span><i class="no-renovaron"></i>No renovaron</span></p>
+    {% if salidas %}<ul class="columnas" aria-labelledby="sal-anios">
+      {% for s in salidas %}<li><strong>{{ s.total }}</strong>
+        <span class="tramo retiros" style="height:{{ s.alto_retiros }}px" data-dato="{{ s.retiros }} se retiraron en {{ s.anio }}"></span>
+        <span class="tramo no-renovaron" style="height:{{ s.alto_no_renovaron }}px" data-dato="{{ s.no_renovaron }} no renovaron para {{ s.anio }}"></span>
+        <span class="anio">{{ s.anio }}</span></li>{% endfor %}
+    </ul>{% else %}<p class="muted">Sin salidas registradas.</p>{% endif %}
+  </div>
+  <div>
+    <h3 id="sal-causas">Motivos en {{ anio }}</h3>
+    <form class="filtros" method="get">
+      <input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="colegio" value="{{ colegio.pk|default:'' }}">
+      <label>Quiénes<br><select name="grupo"><option value="salidas">Estudiantes que se fueron</option><option value="sae"{% if grupo == "sae" %} selected{% endif %}>Asignados SAE que desistieron</option></select></label>
+      <label>Se fueron a<br><select name="destino"><option value="">Todos los destinos</option>
+        {% for valor, nombre in destinos %}<option value="{{ valor }}"{% if valor == destino %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></label>
+      <button type="submit">Ver</button>
+    </form>
+    {% if causas %}<ul class="barras" aria-labelledby="sal-causas">
+      {% for c in causas %}<li data-dato="{{ c.porcentaje }}% de estos casos"><span>{{ c.nombre }}</span>
+        <span class="pista"><span class="barra" style="width:{{ c.ancho }}%"></span><strong>{{ c.n }}</strong></span></li>{% endfor %}
+    </ul>{% else %}<p class="muted">Sin casos registrados con este filtro.</p>{% endif %}
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}

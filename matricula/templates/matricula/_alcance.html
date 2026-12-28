@@ -1,0 +1,6 @@
+{% if colegios|length > 1 %}<label>Colegio<br><select name="colegio"><option value="">Todos</option>
+  {% for c in colegios %}<option value="{{ c.pk }}"{% if c == colegio %} selected{% endif %}>{{ c }}</option>{% endfor %}
+</select></label>{% endif %}
+<label>Año<br><select name="anio">
+  {% for a in anios %}<option{% if a == anio %} selected{% endif %}>{{ a }}</option>{% endfor %}
+</select></label>
