@@ -95,6 +95,8 @@ var MODULOS = [
       "Montos según el perfil: ingresos y morosidad aparecen solo con permiso financiero.",
       "Panel de Admisión: cupos informados y matriculados, y estudiantes nuevos por SAE y por otras vías. Sin importes.",
       "Admisión: formulario web propio con aviso de privacidad, bandeja del encargado e importación de los resultados del SAE.",
+      "Registro de captación: una fila por estudiante, nuevo o de continuidad, con contacto, curso, origen, estado y próxima acción. Registrar el interés no asigna un cupo ni reemplaza la postulación en el SAE.",
+      "Gráficos de salidas: cuántos estudiantes se van cada año y por qué, separando a quienes no renovaron de quienes se retiraron durante el año.",
       "Matrícula: renovación de estudiantes antiguos y formalización de nuevos y antiguos, con actualización de antecedentes y firma de documentos.",
       "Movimientos de matrícula: incorporaciones y retiros, con fecha y respaldo.",
       "Ficha única del estudiante con los 24 campos de SIGE y expediente con documentos firmados (ficha, PEI, RICE, autorizaciones y pagaré si aplica).",
@@ -112,6 +114,8 @@ var MODULOS = [
     pendientes:[
       "Confirmar dos roles que la propuesta no menciona.",
       "Renovación de antiguos: la propuesta la muestra en Admisión y aquí quedó en Matrícula. Confirmar dónde y cómo se gestiona.",
+      "Registro de captación: confirmar los estados, los orígenes y quién registra a los nuevos y a los de continuidad.",
+      "Motivos de salida: acordar la lista, quién registra el motivo y desde cuántos casos se muestra, para no identificar a un estudiante cuando son muy pocos.",
       "Formulario web: precisar cómo llega cada contacto a la plataforma y qué hace ahí el encargado de admisión.",
       "Conciliar nóminas: aclarar qué información se compara y para qué.",
       "Movimientos: definir qué otras modificaciones se registran, además de incorporaciones y retiros.",
@@ -264,6 +268,45 @@ var PANEL_MATRICULA = {
       cursosInformados:null, morosidad:0, saeAsignados:80, saeMatriculados:64, otrasVias:16, porRenovar:832, renovados:786,
       docsGenerados:940, docsFirmados:866,
       retiros:[]}
+  }
+};
+
+// Registro de captación: personas ficticias. Cada tipo tiene sus propios orígenes y estados.
+// logrado: estado que cuenta como matrícula formalizada en el resumen.
+// cerrados: estados sin gestión pendiente. perdido: estado que pide un motivo.
+var CAPTACION = {
+  anio:"2027",
+  cursos:["Prekínder","Kínder","1° básico","2° básico","3° básico","4° básico","5° básico","6° básico","7° básico","8° básico","I medio","II medio","III medio","IV medio"],
+  tipos:{
+    nuevo:{nombre:"Nuevo", plural:"Nuevos", logrado:"Matriculado", perdido:"Desistió", cerrados:["Matriculado","Desistió"],
+      origenes:["Formulario web","Redes sociales","Puertas abiertas","Recomendación","Asignación SAE","Anótate en la Lista"],
+      estados:["Interesado","Contactado","Visita agendada","Orientado al SAE","Faltan documentos","Matriculado","Desistió"]},
+    continuidad:{nombre:"Continuidad", plural:"Continuidad", logrado:"Renovado", perdido:"No continúa", cerrados:["Renovado","No continúa"],
+      origenes:["Nómina de vigentes"],
+      estados:["Por contactar","En duda","Confirma continuidad","Faltan documentos","Renovado","No continúa"]}
+  },
+  registros:[
+    {tipo:"nuevo", estudiante:"Emilia Rojas", apoderado:"Carolina Soto", curso:"4° básico", origen:"Formulario web", estado:"Interesado", accion:"Llamar para orientar"},
+    {tipo:"nuevo", estudiante:"Martín Pérez", apoderado:"Javier Díaz", curso:"1° básico", origen:"Asignación SAE", estado:"Faltan documentos", accion:"Pedir certificado de nacimiento"},
+    {tipo:"nuevo", estudiante:"Antonia Muñoz", apoderado:"Daniela Soto", curso:"I medio", origen:"Puertas abiertas", estado:"Visita agendada", accion:"Recibir a la familia"},
+    {tipo:"nuevo", estudiante:"Tomás Vidal", apoderado:"Paula Reyes", curso:"Kínder", origen:"Asignación SAE", estado:"Matriculado", accion:""},
+    {tipo:"continuidad", estudiante:"Sofía Lagos", apoderado:"Andrés Lagos", curso:"5° básico", origen:"Nómina de vigentes", estado:"Renovado", accion:""},
+    {tipo:"continuidad", estudiante:"Lucas González", apoderado:"Marta Ruiz", curso:"7° básico", origen:"Nómina de vigentes", estado:"En duda", accion:"Agendar entrevista"},
+    {tipo:"continuidad", estudiante:"Isidora Fuentes", apoderado:"Rodrigo Fuentes", curso:"II medio", origen:"Nómina de vigentes", estado:"Por contactar", accion:"Enviar encuesta de continuidad"},
+    {tipo:"continuidad", estudiante:"Benjamín Mora", apoderado:"Elena Castro", curso:"3° básico", origen:"Nómina de vigentes", estado:"No continúa", accion:"", motivo:"Cambio de domicilio"}
+  ]
+};
+
+// Salidas ficticias por año. En 2025 y 2026, noRenovaron y retiros coinciden con PANEL_MATRICULA.
+// motivos: una cifra por cada elemento de SALIDAS.motivos; suman noRenovaron + retiros.
+var SALIDAS = {
+  inicial:"2026",
+  motivos:["Cambio de domicilio","Cambio a otro colegio","Razones económicas","Distancia o transporte","Convivencia escolar","Sin motivo informado"],
+  anios:{
+    "2023":{noRenovaron:28, retiros:24, motivos:[16,13,9,7,3,4]},
+    "2024":{noRenovaron:25, retiros:22, motivos:[14,12,8,6,3,4]},
+    "2025":{noRenovaron:22, retiros:21, motivos:[13,9,10,5,2,4]},
+    "2026":{noRenovaron:25, retiros:18, motivos:[12,14,6,5,4,2]}
   }
 };
 

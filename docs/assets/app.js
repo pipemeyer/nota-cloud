@@ -49,7 +49,7 @@ function vistaModulo(m){
   var html = '<span class="badge '+m.clase+'">'+esc(m.estado)+'</span>'+
     '<h1>'+esc(m.nombre)+'</h1>'+
     '<p class="muted">'+esc(m.resumen)+'</p>'+
-    (m.panel === "matricula" ? panelMatricula() : '')+
+    (m.panel === "matricula" ? panelMatricula()+registroCaptacion()+graficosSalidas() : '')+
     '<section class="pendientes"><h2>Pendiente de validar ('+m.pendientes.length+')</h2>'+lista(m.pendientes)+'</section>'+
     '<h2 class="sec">Roles</h2><p>'+esc(m.roles)+'</p>';
   if(m.flujo){
@@ -125,6 +125,176 @@ function activarPanel(){
   pintar();
 }
 
+function opciones(lista, elegida){
+  return lista.map(function(x){ return '<option'+(x === elegida ? ' selected' : '')+'>'+esc(x)+'</option>'; }).join("");
+}
+
+function registroCaptacion(){
+  var tipos = Object.keys(CAPTACION.tipos).map(function(t){
+    return '<option value="'+t+'">'+esc(CAPTACION.tipos[t].nombre)+'</option>';
+  }).join("");
+  return '<section class="panel" aria-labelledby="cap-titulo"><h2 id="cap-titulo">Registro de captación '+CAPTACION.anio+'</h2>'+
+    '<p class="muted">Seguimiento de estudiantes nuevos y de los actuales que podrían continuar. Personas ficticias: lo que agregues o cambies aquí se borra al recargar, así que no escribas datos reales.</p>'+
+    '<h3 class="solo-lector">Resumen</h3><div id="cap-resumen" class="datos"></div>'+
+    '<div class="filtros"><label>Mostrar<select id="cap-filtro"><option value="">Nuevos y continuidad</option>'+
+    '<option value="nuevo">Solo nuevos</option><option value="continuidad">Solo continuidad</option></select></label></div>'+
+    '<div class="tabla"><table role="table" class="captacion" aria-labelledby="cap-titulo"><thead role="rowgroup"><tr role="row">'+
+    ["Estudiante","Tipo","Curso "+CAPTACION.anio,"Origen","Estado","Próxima acción o motivo"].map(function(c){
+      return '<th role="columnheader" scope="col">'+c+'</th>';
+    }).join("")+'</tr></thead><tbody role="rowgroup" id="cap-filas"></tbody></table></div>'+
+    '<details class="agregar"><summary>Agregar al registro</summary><form id="cap-form" autocomplete="off"><div class="campos">'+
+    '<label>Tipo<select name="tipo">'+tipos+'</select></label>'+
+    '<label>Estudiante<input name="estudiante" required maxlength="80"></label>'+
+    '<label>Apoderado<input name="apoderado" required maxlength="80"></label>'+
+    '<label>Curso '+CAPTACION.anio+'<select name="curso">'+opciones(CAPTACION.cursos)+'</select></label>'+
+    '<label>Origen<select name="origen"></select></label>'+
+    '<label>Estado<select name="estado"></select></label>'+
+    '<label>Próxima acción (opcional)<input name="accion" maxlength="80"></label>'+
+    '</div><button type="submit" class="primary">Agregar</button></form></details>'+
+    '<p id="cap-aviso" class="muted" role="status"></p></section>';
+}
+
+function resumenCaptacion(){
+  return Object.keys(CAPTACION.tipos).map(function(t){
+    var tipo = CAPTACION.tipos[t];
+    var suyos = CAPTACION.registros.filter(function(r){ return r.tipo === t; });
+    var logrados = suyos.filter(function(r){ return r.estado === tipo.logrado; }).length;
+    var abiertos = suyos.filter(function(r){ return tipo.cerrados.indexOf(r.estado) < 0; }).length;
+    return dato(tipo.plural, suyos.length, tipo.logrado+": "+logrados+" · En gestión: "+abiertos);
+  }).join("");
+}
+
+// Si la familia no sigue, en vez de la próxima acción se pide el motivo.
+function siguientePaso(r, i){
+  var tipo = CAPTACION.tipos[r.tipo];
+  if(r.estado === tipo.perdido) return '<select data-fila="'+i+'" data-campo="motivo" aria-label="Motivo de '+esc(r.estudiante)+'">'+
+    opciones(SALIDAS.motivos, r.motivo || "Sin motivo informado")+'</select>';
+  return esc(tipo.cerrados.indexOf(r.estado) < 0 && r.accion ? r.accion : "Sin acción pendiente");
+}
+
+function filasCaptacion(filtro){
+  return CAPTACION.registros.map(function(r, i){
+    if(filtro && r.tipo !== filtro) return "";
+    var tipo = CAPTACION.tipos[r.tipo];
+    var celda = function(col, html){ return '<td role="cell" data-col="'+esc(col)+'">'+html+'</td>'; };
+    return '<tr role="row"><th role="rowheader" scope="row">'+esc(r.estudiante)+'<span class="muted">Apoderado: '+esc(r.apoderado)+'</span></th>'+
+      celda("Tipo", esc(tipo.nombre))+
+      celda("Curso "+CAPTACION.anio, esc(r.curso))+
+      celda("Origen", esc(r.origen))+
+      celda("Estado", '<select data-fila="'+i+'" data-campo="estado" aria-label="Estado de '+esc(r.estudiante)+'">'+opciones(tipo.estados, r.estado)+'</select>')+
+      celda("Próxima acción o motivo", siguientePaso(r, i))+'</tr>';
+  }).join("");
+}
+
+function activarCaptacion(){
+  var form = document.getElementById("cap-form");
+  if(!form) return;
+  var filtro = document.getElementById("cap-filtro"), filas = document.getElementById("cap-filas"), aviso = document.getElementById("cap-aviso");
+  var resumir = function(){ document.getElementById("cap-resumen").innerHTML = resumenCaptacion(); };
+  var listar = function(){ filas.innerHTML = filasCaptacion(filtro.value); };
+  var segunTipo = function(){
+    var tipo = CAPTACION.tipos[form.elements.tipo.value];
+    form.elements.origen.innerHTML = opciones(tipo.origenes);
+    form.elements.estado.innerHTML = opciones(tipo.estados);
+  };
+  filtro.addEventListener("change", function(){
+    listar();
+    aviso.textContent = "Se muestran "+filas.rows.length+" registros.";
+  });
+  // Al cambiar el estado no se vuelve a dibujar la tabla, para no perder el foco del teclado.
+  filas.addEventListener("change", function(e){
+    var r = CAPTACION.registros[e.target.dataset.fila];
+    r[e.target.dataset.campo] = e.target.value;
+    if(e.target.dataset.campo === "motivo"){
+      aviso.textContent = "Motivo de "+r.estudiante+": "+r.motivo+".";
+      return;
+    }
+    e.target.closest("tr").lastElementChild.innerHTML = siguientePaso(r, e.target.dataset.fila);
+    resumir();
+    aviso.textContent = r.estudiante+" quedó en «"+r.estado+"».";
+  });
+  form.elements.tipo.addEventListener("change", segunTipo);
+  form.addEventListener("submit", function(e){
+    e.preventDefault();
+    var r = {};
+    ["tipo","estudiante","apoderado","curso","origen","estado","accion"].forEach(function(k){ r[k] = form.elements[k].value.trim(); });
+    var falta = ["estudiante","apoderado"].filter(function(k){ return !r[k]; })[0];
+    if(falta){
+      aviso.textContent = "Falta el nombre del "+falta+".";
+      form.elements[falta].focus();
+      return;
+    }
+    CAPTACION.registros.unshift(r);
+    if(filtro.value && filtro.value !== r.tipo) filtro.value = "";
+    resumir();
+    listar();
+    form.reset();
+    segunTipo();
+    aviso.textContent = r.estudiante+" se agregó al registro como "+CAPTACION.tipos[r.tipo].nombre.toLowerCase()+".";
+  });
+  segunTipo();
+  resumir();
+  listar();
+}
+
+function totalSalidas(anio){ return SALIDAS.anios[anio].noRenovaron + SALIDAS.anios[anio].retiros; }
+
+function graficosSalidas(){
+  var anios = Object.keys(SALIDAS.anios);
+  var mayor = Math.max.apply(null, anios.map(totalSalidas));
+  var columnas = anios.map(function(a){
+    var d = SALIDAS.anios[a];
+    var tramo = function(clase, n, texto){
+      return '<span class="tramo '+clase+'" style="height:'+(n / mayor * 150)+'px" data-dato="'+n+' '+texto+'"></span>';
+    };
+    return '<li><strong>'+totalSalidas(a)+'</strong>'+tramo("retiros", d.retiros, "se retiraron en "+a)+
+      tramo("no-renovaron", d.noRenovaron, "no renovaron para "+a)+'<span class="anio">'+a+'</span></li>';
+  }).join("");
+  var fila = function(nombre, valores){
+    return '<tr role="row"><th role="rowheader" scope="row">'+esc(nombre)+'</th>'+valores.map(function(v, i){
+      return '<td role="cell" data-col="'+anios[i]+'">'+v+'</td>';
+    }).join("")+'</tr>';
+  };
+  return '<section class="panel" aria-labelledby="sal-titulo"><h2 id="sal-titulo">Salidas de estudiantes y sus motivos</h2>'+
+    '<p class="muted">Cifras ficticias. Suma a quienes no renovaron para ese año y a quienes se retiraron durante el año.</p>'+
+    '<div class="graficos"><div><h3 id="sal-anios">Salidas por año</h3>'+
+    '<p class="leyenda muted"><span><i class="retiros"></i>Se retiraron en el año</span><span><i class="no-renovaron"></i>No renovaron</span></p>'+
+    '<ul class="columnas" aria-labelledby="sal-anios">'+columnas+'</ul></div>'+
+    '<div><h3 id="sal-motivos">Por qué se fueron</h3>'+
+    '<div class="filtros"><label>Año<select id="sal-anio"><option value="">Todos los años</option>'+opciones(anios, SALIDAS.inicial)+'</select></label></div>'+
+    '<ul class="barras" id="sal-barras" aria-labelledby="sal-motivos"></ul></div></div>'+
+    '<details class="agregar"><summary>Ver los datos en tabla</summary><div class="tabla"><table role="table" aria-labelledby="sal-titulo"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Salidas</th>'+
+    anios.map(function(a){ return '<th role="columnheader" scope="col">'+a+'</th>'; }).join("")+'</tr></thead><tbody role="rowgroup">'+
+    fila("Total", anios.map(totalSalidas))+
+    fila("No renovaron", anios.map(function(a){ return SALIDAS.anios[a].noRenovaron; }))+
+    fila("Se retiraron en el año", anios.map(function(a){ return SALIDAS.anios[a].retiros; }))+
+    SALIDAS.motivos.map(function(m, i){ return fila(m, anios.map(function(a){ return SALIDAS.anios[a].motivos[i]; })); }).join("")+
+    '</tbody></table></div></details><p id="sal-aviso" class="solo-lector" role="status"></p></section>';
+}
+
+function barrasMotivos(anio){
+  var anios = anio ? [anio] : Object.keys(SALIDAS.anios);
+  var total = anios.reduce(function(t, a){ return t + totalSalidas(a); }, 0);
+  var filas = SALIDAS.motivos.map(function(m, i){
+    return {motivo:m, n:anios.reduce(function(t, a){ return t + SALIDAS.anios[a].motivos[i]; }, 0)};
+  }).sort(function(a, b){ return b.n - a.n; });
+  return filas.map(function(f){
+    return '<li data-dato="'+porcentaje(f.n, total)+' de las salidas"><span>'+esc(f.motivo)+'</span>'+
+      '<span class="pista"><span class="barra" style="width:'+(f.n / filas[0].n * 85)+'%"></span><strong>'+f.n+'</strong></span></li>';
+  }).join("");
+}
+
+function activarSalidas(){
+  var anio = document.getElementById("sal-anio");
+  if(!anio) return;
+  var pintar = function(){ document.getElementById("sal-barras").innerHTML = barrasMotivos(anio.value); };
+  anio.addEventListener("change", function(){
+    pintar();
+    document.getElementById("sal-aviso").textContent = "Motivos actualizados: "+anio.options[anio.selectedIndex].text+".";
+  });
+  pintar();
+}
+
 // Destaca el tema cuando el texto empieza con «Tema: detalle».
 function conTema(x){
   var i = x.indexOf(": ");
@@ -158,4 +328,6 @@ document.addEventListener("DOMContentLoaded", function(){
   else if(pag === "estructuracion") c.innerHTML = estructuracion();
   else if(pag === "modulo") c.innerHTML = vistaModulo(MODULOS.filter(function(m){ return m.id === document.body.dataset.modulo; })[0]);
   activarPanel();
+  activarCaptacion();
+  activarSalidas();
 });

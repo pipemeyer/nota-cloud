@@ -73,3 +73,32 @@ thead tr:last-child th{border-bottom:0.5px solid var(--line)}
 .dato summary{color:var(--accent);cursor:pointer;font-size:14px;padding:6px 0}
 .dato ul{font-size:14px}
 .solo-lector{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+.captacion tbody th .muted{display:block;font-weight:400}
+.captacion select,.agregar select,.agregar input{display:block;font:inherit;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--muted);border-radius:8px;background:var(--card);color:var(--text)}
+.captacion select{font-size:14px;min-width:165px}
+.agregar{margin-top:12px}
+.agregar summary{color:var(--accent);cursor:pointer;padding:10px 0}
+.agregar select,.agregar input{margin:3px 0 0}
+.campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:4px 0 14px}
+.agregar button{min-height:44px}
+.panel{--serie-1:#2a78d6;--serie-2:#eb6834}
+@media (prefers-color-scheme:dark){.panel{--serie-1:#3987e5;--serie-2:#d95926}}
+.graficos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px}
+.graficos>div{background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.graficos h3{margin:0}
+.graficos ul{list-style:none;padding:0;margin:14px 0 0}
+.graficos strong{font-weight:600;font-size:14px}
+.leyenda{display:flex;flex-wrap:wrap;gap:4px 14px}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.no-renovaron,.barra{background:var(--serie-1)}
+.retiros{background:var(--serie-2)}
+.columnas{display:flex;justify-content:space-around;align-items:flex-end}
+.columnas li{display:flex;flex-direction:column;align-items:center;flex:1;margin:0}
+.tramo{width:24px;position:relative}
+.tramo.retiros{border-radius:4px 4px 0 0;margin-bottom:2px}
+.columnas .anio{align-self:stretch;text-align:center;border-top:1px solid var(--line);padding-top:4px;font-size:13px;color:var(--muted)}
+.barras li{position:relative;font-size:14px;margin:0;padding:5px 0}
+.pista{display:flex;align-items:center;gap:8px}
+.barra{height:14px;border-radius:0 4px 4px 0}
+.graficos [data-dato]:hover::after{content:attr(data-dato);position:absolute;z-index:1;bottom:100%;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.barras [data-dato]:hover::after{bottom:auto;top:2px;left:auto;right:0;transform:none}
