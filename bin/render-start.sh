@@ -10,4 +10,5 @@ export NOTA_LIMITE_INTENTOS=0
 python manage.py migrate --noinput
 python manage.py crear_roles
 python manage.py cargar_datos_ficticios --borrar --usuarios-demo
+python manage.py cargar_matricula_ficticia --borrar --usuarios-demo
 exec gunicorn nota.wsgi:application --bind "0.0.0.0:${PORT:-8000}" --workers 2

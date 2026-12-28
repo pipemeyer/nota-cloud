@@ -1,0 +1,177 @@
+"""Carga colegios, estudiantes y gestiones ficticios para revisar Matrícula.
+
+Crea los grupos de acceso y, con --usuarios-demo, una cuenta por grupo. Con
+--borrar elimina antes TODA la matrícula, así que solo corre en desarrollo o demo.
+
+Uso:  python manage.py cargar_matricula_ficticia [--borrar] [--usuarios-demo]
+"""
+
+import os
+import random
+import secrets
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.utils import timezone
+
+from matricula.models import Colegio, Curso, Descarga, Gestion, Registro
+from matricula.permisos import asegurar_roles
+
+T, V, E, D, C = Registro.Tipo, Registro.Via, Registro.Estado, Registro.Destino, Registro.Causa
+
+NOMBRES = ["Emilia", "Martín", "Antonia", "Tomás", "Sofía", "Lucas", "Isidora", "Benjamín", "Josefa", "Mateo"]
+APELLIDOS = ["Rojas", "Pérez", "Muñoz", "Vidal", "Lagos", "González", "Fuentes", "Mora", "Araya", "Soto"]
+NIVELES = [1, 3, 6, 9, 11, 13]
+ANIO = 2027
+
+# Cuentas de revisión: (usuario, grupo, cuántos colegios ve por asignación).
+USUARIOS_DEMO = [
+    ("demo.matricula", "Encargado de admisión y matrícula", 1),
+    ("demo.direccion", "Dirección de colegio", 1),
+    ("demo.central", "Matrícula nivel central", 0),
+]
+
+NOTAS = {
+    E.CONTACTADO: "Se explicó el proceso y los plazos. La familia responderá esta semana.",
+    E.INDECISION: "Pide conversar antes de decidir.",
+    E.VISITA: "Quiere conocer el colegio.",
+    E.ORIENTADO_SAE: "Se le explicó cómo inscribirse en Anótate en la Lista.",
+    E.RESERVA: "Confirma que sigue. Falta que venga a firmar.",
+    E.FALTAN_DOCUMENTOS: "Se envió la lista de documentos que faltan.",
+    E.MATRICULADO: "Entregó los documentos y firmó.",
+    E.RENOVADO: "Firmó la renovación.",
+    E.CASO_BORDE: "Antecedente de ejemplo que solo debe leer Dirección.",
+    E.CIERRE_SOLICITADO: "La familia confirma que se cambia.",
+    E.NO_CONTINUA: "Avisa que no seguirá.",
+    E.DESISTIO: "Avisa que no tomará el cupo.",
+    E.RETIRADO: "Firmó el retiro.",
+}
+ACCIONES = {
+    E.CONTACTADO: "Volver a llamar", E.INDECISION: "Agendar entrevista", E.VISITA: "Recibir a la familia",
+    E.ORIENTADO_SAE: "Revisar si se inscribió", E.RESERVA: "Citar a firmar", E.FALTAN_DOCUMENTOS: "Recibir documentos",
+    E.CASO_BORDE: "Definir solución y plazo",
+}
+
+
+class Command(BaseCommand):
+    help = "Carga matrícula ficticia para revisión."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--borrar", action="store_true", help="Borra toda la matrícula antes de cargar.")
+        parser.add_argument("--usuarios-demo", action="store_true", help="Crea una cuenta ficticia por grupo.")
+
+    @transaction.atomic
+    def handle(self, *args, borrar=False, usuarios_demo=False, **options):
+        if settings.BRAND["installation"] not in ("dev", "demo"):
+            raise CommandError("Solo corre con NOTA_INSTALLATION=dev o demo: carga y borra datos de prueba.")
+        asegurar_roles()
+        if borrar:
+            for modelo in (Gestion, Registro, Curso, Colegio, Descarga):
+                modelo.objects.all().delete()
+        elif Colegio.objects.exists():
+            raise CommandError("Ya hay datos. Usa --borrar para reemplazarlos.")
+
+        self.azar = random.Random(2027)  # siempre los mismos datos
+        self.hoy = timezone.localdate()
+        colegios = [Colegio.objects.create(nombre=f"Colegio Ficticio {x}") for x in ("Norte", "Sur")]
+        # Autora de las gestiones de ejemplo; no puede ingresar.
+        self.autor, _ = get_user_model().objects.get_or_create(
+            username="demo.historial", defaults={"password": "!", "is_active": False},
+        )
+        self.registros, self.gestiones = [], []
+        for n, colegio in enumerate(colegios):
+            for anio in range(ANIO - 4, ANIO):
+                self._anio_cerrado(colegio, anio, salidas=22 - (anio - ANIO + 4) * 2 - n * 3)
+            self._proceso_actual(colegio)
+        Registro.objects.bulk_create(self.registros)
+        Gestion.objects.bulk_create(self.gestiones)
+        self.stdout.write(self.style.SUCCESS(
+            f"Cargados {len(colegios)} colegios, {len(self.registros)} registros y {len(self.gestiones)} gestiones ficticias."
+        ))
+        if usuarios_demo:
+            self._cuentas(colegios)
+
+    def _registro(self, curso, tipo, via, estado, dias=None, destino="", causa=""):
+        """dias: hace cuánto fue el último contacto. Sin dias, no hay gestiones."""
+        apellido = self.azar.choice(APELLIDOS)
+        n = len(self.registros) + 1
+        registro = Registro(
+            curso=curso, tipo=tipo, via=via, estado=estado, destino=destino, causa=causa,
+            estudiante=f"{self.azar.choice(NOMBRES)} {apellido} {self.azar.choice(APELLIDOS)}",
+            apoderado=f"Apoderado {apellido} {n:03d}", telefono="+56 9 0000 0000",
+            correo=f"apoderado{n:03d}@ejemplo.invalid", rut=f"99{n:06d}-0",
+            proxima_accion=ACCIONES.get(estado, ""),
+            compromiso=self.hoy + timedelta(days=self.azar.randint(-2, 9)) if estado in ACCIONES else None,
+            responsable=(
+                Registro.Responsable.DIRECCION if estado in (E.CASO_BORDE, E.CIERRE_SOLICITADO)
+                else Registro.Responsable.ADMISION
+            ),
+        )
+        if estado in Registro.ESTADOS_LOGRADOS:
+            registro.respaldo = f"MAT-{curso.anio}-{n:04d}"
+            registro.fecha_matricula = self.hoy - timedelta(days=dias)
+        self.registros.append(registro)
+        if dias is not None:
+            self.gestiones.append(Gestion(
+                registro=registro, usuario=self.autor, fecha=self.hoy - timedelta(days=dias),
+                medio=self.azar.choice(Gestion.Medio.values), nota=NOTAS[estado], estado=estado,
+            ))
+
+    def _salida(self, curso, tipo, via, estado, dias):
+        destino, causa = self.azar.choices([
+            (D.OTRO_COLEGIO, C.DOMICILIO), (D.OTRO_COLEGIO, C.PROYECTO), (D.OTRO_COLEGIO, C.ECONOMICA),
+            (D.OTRO_COLEGIO, C.DISTANCIA), (D.OTRO_COLEGIO, C.CONVIVENCIA), (D.EXAMENES_LIBRES, C.MODALIDAD),
+            (D.SIN_INFORMAR, C.SIN_INFORMAR),
+        ], weights=[6, 4, 4, 3, 2, 3, 1])[0]
+        self._registro(curso, tipo, via, estado, dias, destino, causa)
+
+    def _anio_cerrado(self, colegio, anio, salidas):
+        """De los años anteriores se cargan solo las salidas, para los gráficos."""
+        cursos = [
+            Curso.objects.create(colegio=colegio, anio=anio, nivel=n, letra="A", matricula_total=self.azar.randint(28, 40))
+            for n in NIVELES
+        ]
+        for i in range(salidas):
+            estado = E.RETIRADO if i % 5 in (1, 3) else E.NO_CONTINUA
+            self._salida(self.azar.choice(cursos), T.CONTINUIDAD, V.VIGENTE, estado, (ANIO - anio) * 365)
+
+    def _proceso_actual(self, colegio):
+        for i, nivel in enumerate(NIVELES):
+            curso = Curso.objects.create(
+                colegio=colegio, anio=ANIO, nivel=nivel, letra="A",
+                vacantes=None if i == 4 else self.azar.randint(0, 8),
+                vacantes_fecha=None if i == 4 else self.hoy - timedelta(days=4),
+            )
+            for _ in range(self.azar.randint(20, 32)):
+                self._registro(curso, T.CONTINUIDAD, V.VIGENTE, E.RENOVADO, self.azar.randint(5, 30))
+            for _ in range(self.azar.randint(2, 5)):
+                self._registro(curso, T.NUEVO, V.SAE, E.MATRICULADO, self.azar.randint(5, 20))
+            for estado in (E.INDECISION, E.RESERVA, E.FALTAN_DOCUMENTOS):
+                self._registro(curso, T.CONTINUIDAD, V.VIGENTE, estado, self.azar.randint(1, 25))
+            self._registro(curso, T.CONTINUIDAD, V.VIGENTE, E.POR_CONTACTAR)
+            self._registro(curso, T.NUEVO, V.SAE, E.POR_CONTACTAR)
+            self._registro(curso, T.NUEVO, V.SAE, E.FALTAN_DOCUMENTOS, self.azar.randint(1, 15))
+            self._registro(curso, T.NUEVO, V.ANOTATE, E.VISITA, self.azar.randint(1, 10))
+            self._registro(curso, T.NUEVO, V.WEB, E.ORIENTADO_SAE, self.azar.randint(1, 10))
+            if i % 2:
+                self._registro(curso, T.CONTINUIDAD, V.VIGENTE, E.CASO_BORDE, self.azar.randint(1, 10))
+            else:
+                self._salida(curso, T.NUEVO, V.SAE, E.CIERRE_SOLICITADO, self.azar.randint(1, 5))
+            for _ in range(self.azar.randint(1, 3)):
+                self._salida(curso, T.CONTINUIDAD, V.VIGENTE, E.NO_CONTINUA, self.azar.randint(3, 25))
+            self._salida(curso, T.NUEVO, V.SAE, E.DESISTIO, self.azar.randint(3, 15))
+
+    def _cuentas(self, colegios):
+        fija = os.environ.get("NOTA_DEMO_CLAVE")
+        for usuario, grupo, cuantos in USUARIOS_DEMO:
+            clave = fija or secrets.token_urlsafe(12)
+            cuenta, _ = get_user_model().objects.get_or_create(username=usuario)
+            cuenta.set_password(clave)
+            cuenta.save()
+            cuenta.groups.set([Group.objects.get(name=grupo)])
+            cuenta.colegios.set(colegios[:cuantos])
+            self.stdout.write(f"  {usuario} ({grupo}) · clave: {'la de NOTA_DEMO_CLAVE' if fija else clave}")

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block titulo %}{{ registro.estudiante }}{% endblock %}
+{% block contenido %}
+<a class="volver" href="{% url 'matricula:registros' %}?anio={{ registro.curso.anio }}">← Registro de matrícula</a>
+<h1>{{ registro.estudiante }}</h1>
+<p class="bajada">{{ registro.get_tipo_display }} · {{ registro.curso.nombre }} {{ registro.curso.anio }} · {% include "matricula/_estado.html" with r=registro %}</p>
+
+<div class="panel">
+  <dl>
+    <dt>Colegio</dt><dd>{{ registro.curso.colegio }}</dd>
+    <dt>Vía</dt><dd>{{ registro.get_via_display }}</dd>
+    <dt>RUT o IPE</dt><dd>{{ registro.rut|default:"—" }}</dd>
+    <dt>Apoderado</dt><dd>{{ registro.apoderado }}</dd>
+    <dt>Teléfono</dt><dd>{{ registro.telefono|default:"—" }}</dd>
+    <dt>Correo</dt><dd>{{ registro.correo|default:"—" }}</dd>
+    {% if registro.fecha_matricula %}<dt>Matrícula</dt><dd>{{ registro.fecha_matricula|date:"d-m-Y" }} · {{ registro.respaldo }}</dd>{% endif %}
+    {% if registro.causa %}<dt>A dónde va</dt><dd>{{ registro.get_destino_display }}</dd><dt>Causa</dt><dd>{{ registro.get_causa_display }}</dd>{% endif %}
+    {% if not registro.esta_cerrado %}<dt>Responsable</dt><dd>{{ registro.get_responsable_display }}</dd>
+    <dt>Próxima acción</dt><dd>{% if registro.estado == "cierre_solicitado" %}Dirección valida el cierre{% else %}{{ registro.proxima_accion|default:"—" }}{% if registro.compromiso %} · {{ registro.compromiso|date:"d-m-Y" }}{% endif %}{% if registro.vencido %} <span class="etiqueta vencida">Vencida</span>{% endif %}{% endif %}</dd>{% endif %}
+  </dl>
+  {% if perms.matricula.change_registro %}<p><a href="{% url 'matricula:registro_editar' registro.pk %}">Corregir datos</a></p>{% endif %}
+</div>
+
+{% if form %}
+<h2>Anotar contacto con la familia</h2>
+<div class="panel">
+  <form method="post" id="gestion">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="errores">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="campos">{% for campo in form %}
+      <div data-campo="{{ campo.name }}"{% if campo.name == "nota" %} class="ancho"{% endif %}>{{ campo.label_tag }}{{ campo }}{% if campo.help_text %}<small id="{{ campo.auto_id }}_helptext" class="muted">{{ campo.help_text }}</small>{% endif %}<div class="errores">{{ campo.errors }}</div></div>
+    {% endfor %}</div>
+    <button type="submit">Guardar contacto</button>
+  </form>
+</div>
+{{ campos_por_estado|json_script:"campos-por-estado" }}
+<script>
+// Muestra solo los campos que pide cada resultado. El servidor valida igual.
+(function(){
+  var estados = JSON.parse(document.getElementById("campos-por-estado").textContent);
+  var estado = document.getElementById("id_estado");
+  var mostrar = function(campo, si){ document.querySelector('[data-campo="'+campo+'"]').hidden = !si; };
+  var ajustar = function(){
+    var es = function(grupo){ return estados[grupo].indexOf(estado.value) >= 0; };
+    var enGestion = !es("cerrados") && !es("con_motivo");
+    mostrar("destino", es("con_motivo")); mostrar("causa", es("con_motivo"));
+    mostrar("respaldo", es("logrados"));
+    mostrar("proxima_accion", enGestion); mostrar("compromiso", enGestion); mostrar("responsable", enGestion);
+  };
+  estado.addEventListener("change", ajustar);
+  ajustar();
+})();
+</script>
+{% endif %}
+
+<h2>Historial de contactos</h2>
+<div class="panel">
+  {% if gestiones %}<ol class="historial" reversed>
+  {% for g, puede_leer in gestiones %}
+    <li><b>{{ g.fecha|date:"d-m-Y" }} · {{ g.get_medio_display }}</b> · {{ g.get_estado_display }}<br>{% if puede_leer %}{{ g.nota|linebreaksbr }}{% else %}<em>Antecedente restringido: lo leen Dirección y quien lo anotó.</em>{% endif %}<br><span class="muted">Anotó {{ g.usuario.get_username }}</span></li>
+  {% endfor %}
+  </ol>{% else %}<p class="muted">Todavía no hay contactos anotados.</p>{% endif %}
+</div>
+{% endblock %}

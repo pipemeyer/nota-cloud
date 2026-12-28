@@ -110,3 +110,37 @@ ol.historial li{margin-bottom:8px}
 .avisos a{display:block;padding:12px 16px;color:var(--text);text-decoration:none}
 .avisos strong{font-weight:500}
 .avisos .texto{display:block;font-size:14px}
+
+/* --- Matrícula --- */
+a.tarjeta{color:var(--text);text-decoration:none}
+a.tarjeta:hover{border-color:var(--accent)}
+.campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:14px}
+.campos input,.campos select{width:100%;margin:0}
+.campos .ancho{grid-column:1/-1}
+.errores ul{list-style:none;padding:0;margin:4px 0 0}
+[hidden]{display:none!important}
+details summary{color:var(--accent);cursor:pointer;padding:10px 0;font-size:14px}
+.graficos{--serie-1:#2a78d6;--serie-2:#eb6834;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px}
+@media (prefers-color-scheme:dark){.graficos{--serie-1:#3987e5;--serie-2:#d95926}}
+.graficos>div{background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.graficos h3{margin:0 0 8px}
+.graficos ul{list-style:none;padding:0;margin:14px 0 0}
+.graficos strong{font-weight:600;font-size:14px}
+.leyenda{display:flex;flex-wrap:wrap;gap:4px 14px}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.no-renovaron,.barra{background:var(--serie-1)}
+.retiros{background:var(--serie-2)}
+.columnas{display:flex;justify-content:space-around;align-items:flex-end}
+.columnas li{display:flex;flex-direction:column;align-items:center;flex:1;margin:0}
+.tramo{width:24px;position:relative}
+.tramo.retiros{border-radius:4px 4px 0 0;margin-bottom:2px}
+.columnas .anio{align-self:stretch;text-align:center;border-top:1px solid var(--line);padding-top:4px;font-size:13px;color:var(--muted)}
+.barras li{position:relative;font-size:14px;margin:0;padding:5px 0}
+.pista{display:flex;align-items:center;gap:8px}
+.barra{height:14px;border-radius:0 4px 4px 0}
+.graficos [data-dato]:hover::after{content:attr(data-dato);position:absolute;z-index:1;bottom:100%;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.barras [data-dato]:hover::after{bottom:auto;top:2px;left:auto;right:0;transform:none}
+.compacta th,.compacta td{padding:7px 8px;font-size:13px}
+.compacta thead th{vertical-align:bottom}
+.compacta tbody th{color:var(--text);position:sticky;left:0;background:var(--card)}
+progress{width:70px;height:8px;accent-color:var(--accent);vertical-align:middle}

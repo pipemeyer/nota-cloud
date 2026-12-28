@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<a class="volver" href="{% if registro %}{{ registro.get_absolute_url }}{% else %}{% url 'matricula:registros' %}{% endif %}">← Volver</a>
+<h1>{{ titulo }}</h1>
+<div class="panel">
+  <form method="post">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="errores">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="campos">{% for campo in form %}<div>{{ campo.label_tag }}{{ campo }}<div class="errores">{{ campo.errors }}</div></div>{% endfor %}</div>
+    <button type="submit">Guardar</button>
+  </form>
+</div>
+{% endblock %}

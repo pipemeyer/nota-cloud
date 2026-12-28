@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block titulo %}Matrícula {{ anio }}{% endblock %}
+{% block contenido %}
+<h1>Matrícula {{ anio }}</h1>
+<p class="bajada">Estado del proceso por curso, y por qué se van los estudiantes.</p>
+{% if not colegios %}<p class="aviso">Tu cuenta todavía no tiene un colegio asignado. Pídelo a quien administra el sistema.</p>{% else %}
+
+<form class="filtros" method="get">
+  {% include "matricula/_alcance.html" %}
+  <button type="submit">Filtrar</button>
+</form>
+
+{% url 'matricula:registros' as url_registros %}
+<div class="tarjetas">
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=listos"><b>{{ totales.matriculados }}</b><span>matriculados de {{ totales.potenciales }} potenciales ({{ avance }}%)</span></a>
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=renovar"><b>{{ totales.antiguos }}</b><span>antiguos sin renovar</span></a>
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=sae"><b>{{ totales.sae }}</b><span>SAE sin formalizar</span></a>
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=direccion"><b>{{ totales.direccion }}</b><span>casos derivados a Dirección</span></a>
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&vencidos=1"><b>{{ totales.vencidos }}</b><span>próximas acciones vencidas</span></a>
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=captacion"><b>{{ totales.en_captacion }}</b><span>interesados en captación</span></a>
+  <div class="tarjeta"><b>{{ ocupacion }}%</b><span>del cupo de los cursos ocupado</span></div>
+  <div class="tarjeta"><b>{{ totales.vacantes|default_if_none:"—" }}</b><span>vacantes informadas{% if totales.sin_informar %} (sin informar: {{ totales.sin_informar }} curso{{ totales.sin_informar|pluralize }}){% endif %}</span></div>
+</div>
+{% if prioridades %}<p><strong>Niveles con más pendientes:</strong> {% for p in prioridades %}{{ p.nombre }} ({{ p.pendientes }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+{% if totales.sin_consultas %}<p class="aviso">Nadie ha contactado todavía a {{ totales.sin_consultas }} familia{{ totales.sin_consultas|pluralize }} con el proceso abierto. Aparecen primero en el <a href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}">registro</a>.</p>{% endif %}
+
+<h2>Planilla por nivel</h2>
+<div class="tabla"><table class="compacta">
+  <thead>
+    <tr><td></td><th colspan="6" scope="colgroup">Avance</th><th colspan="5" scope="colgroup">Antiguos sin renovar</th><th colspan="5" scope="colgroup">SAE sin formalizar</th></tr>
+    <tr><th>Nivel</th><th>Potenciales</th><th>Matriculados</th><th>Pendientes</th><th>No siguen</th><th>Avance</th><th>Diferencia con {{ anio|add:"-1" }}</th>
+      <th>Total</th>{% for c in clasificacion %}<th>{{ c }}</th>{% endfor %}<th>Total</th>{% for c in clasificacion %}<th>{{ c }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+  {% for n in niveles %}
+    <tr><th scope="row">{{ n.nombre }}</th><td>{{ n.potenciales }}</td><td>{{ n.matriculados }}</td><td>{{ n.pendientes }}</td><td>{{ n.no_siguen }}</td><td>{{ n.avance }}%</td>
+      <td>{% if n.diferencia is None %}<span class="gris">Sin dato</span>{% else %}{% if n.diferencia > 0 %}+{% endif %}{{ n.diferencia }}{% endif %}</td>
+      {% for v in n.clases_antiguos %}<td>{{ v }}</td>{% endfor %}{% for v in n.clases_sae %}<td>{{ v }}</td>{% endfor %}</tr>
+  {% empty %}<tr><td colspan="17">No hay estudiantes registrados para este año.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+<p class="muted">Potenciales son los antiguos y los asignados por SAE. Una reserva sigue pendiente hasta confirmar la matrícula. La diferencia compara con la matrícula total del mismo nivel el año anterior.</p>
+
+<h2>Ocupación y vacantes por curso</h2>
+<div class="tabla"><table>
+  <thead><tr>{% if not colegio and colegios|length > 1 %}<th>Colegio</th>{% endif %}<th>Curso</th><th>Matriculados</th><th>Cupo</th><th>% ocupado</th><th>Pendientes</th><th>Vacantes informadas</th><th>En captación</th></tr></thead>
+  <tbody>
+  {% for c in cursos %}
+    <tr>{% if not colegio and colegios|length > 1 %}<td>{{ c.colegio }}</td>{% endif %}
+      <td><a href="{{ url_registros }}?anio={{ anio }}&colegio={{ c.colegio_id }}&curso={{ c.pk }}">{{ c.nombre }}</a></td>
+      <td>{{ c.matriculados }}</td><td>{{ c.cupo }}</td>
+      <td>{% if c.ocupacion is None %}<span class="gris">—</span>{% else %}{{ c.ocupacion }}% <progress max="100" value="{{ c.ocupacion }}" aria-hidden="true"></progress>{% endif %}</td><td>{{ c.pendientes }}</td>
+      <td>{% if c.vacantes is None %}<span class="gris">Sin informar</span>{% else %}{{ c.vacantes }} <span class="gris">al {{ c.vacantes_fecha|date:"d-m-Y" }}</span>{% endif %}
+        {% if perms.matricula.change_registro %}<a href="{% url 'matricula:vacantes' c.pk %}" aria-label="Cupo y vacantes de {{ c.nombre }}">{% if c.vacantes is None %}Informar{% else %}Cambiar{% endif %}</a>{% endif %}</td>
+      <td>{{ c.en_captacion }}</td></tr>
+  {% empty %}<tr><td colspan="8">No hay cursos para este año.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+<p class="muted">El porcentaje ocupado cuenta solo a los matriculados. Las vacantes son las que informa el colegio; no se descuentan los pendientes. Los interesados en captación aún no tienen cupo, así que van aparte.</p>
+
+{% if perms.matricula.exportar_registro %}
+<form method="post" action="{% url 'matricula:descargar' %}">{% csrf_token %}
+  <input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="colegio" value="{{ colegio.pk|default:'' }}">
+  <button type="submit">Descargar planilla Excel</button>
+  <span class="muted">Incluye nóminas con contacto de apoderados. Queda registrado quién la descarga.</span>
+</form>
+{% endif %}
+
+<h2>Por qué se van</h2>
+<div class="graficos">
+  <div>
+    <h3 id="sal-anios">Salidas por año</h3>
+    <p class="leyenda muted"><span><i class="retiros"></i>Se retiraron en el año</span><span><i class="no-renovaron"></i>No renovaron</span></p>
+    {% if salidas %}<ul class="columnas" aria-labelledby="sal-anios">
+      {% for s in salidas %}<li><strong>{{ s.total }}</strong>
+        <span class="tramo retiros" style="height:{{ s.alto_retiros }}px" data-dato="{{ s.retiros }} se retiraron en {{ s.anio }}"></span>
+        <span class="tramo no-renovaron" style="height:{{ s.alto_no_renovaron }}px" data-dato="{{ s.no_renovaron }} no renovaron para {{ s.anio }}"></span>
+        <span class="anio">{{ s.anio }}</span></li>{% endfor %}
+    </ul>{% else %}<p class="muted">Sin salidas registradas.</p>{% endif %}
+  </div>
+  <div>
+    <h3 id="sal-causas">Motivos en {{ anio }}</h3>
+    <form class="filtros" method="get">
+      <input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="colegio" value="{{ colegio.pk|default:'' }}">
+      <label>Quiénes<br><select name="grupo"><option value="salidas">Estudiantes que se fueron</option><option value="sae"{% if grupo == "sae" %} selected{% endif %}>Asignados SAE que desistieron</option></select></label>
+      <label>Se fueron a<br><select name="destino"><option value="">Todos los destinos</option>
+        {% for valor, nombre in destinos %}<option value="{{ valor }}"{% if valor == destino %} selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></label>
+      <button type="submit">Ver</button>
+    </form>
+    {% if causas %}<ul class="barras" aria-labelledby="sal-causas">
+      {% for c in causas %}<li data-dato="{{ c.porcentaje }}% de estos casos"><span>{{ c.nombre }}</span>
+        <span class="pista"><span class="barra" style="width:{{ c.ancho }}%"></span><strong>{{ c.n }}</strong></span></li>{% endfor %}
+    </ul>{% else %}<p class="muted">Sin casos registrados con este filtro.</p>{% endif %}
+  </div>
+</div>
+{% if salidas %}<details><summary>Ver las salidas en tabla</summary>
+<div class="tabla"><table>
+  <thead><tr><th>Año</th><th>No renovaron</th><th>Se retiraron en el año</th><th>Total</th></tr></thead>
+  <tbody>{% for s in salidas %}<tr><td>{{ s.anio }}</td><td>{{ s.no_renovaron }}</td><td>{{ s.retiros }}</td><td>{{ s.total }}</td></tr>{% endfor %}</tbody>
+</table></div></details>{% endif %}
+{% endif %}
+{% endblock %}
