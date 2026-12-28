@@ -18,7 +18,7 @@
 </form>
 {% if perms.matricula.add_registro %}<p><a href="{% url 'matricula:registro_nuevo' %}">Agregar estudiante</a></p>{% endif %}
 
-<p class="muted">{{ registros|length }} estudiante{{ registros|pluralize }}</p>
+<p class="muted">{{ registros.paginator.count }} estudiante{{ registros.paginator.count|pluralize }}</p>
 <div class="tabla"><table>
   <thead><tr><th>Estudiante</th><th>Curso</th><th>Vía</th><th>Contacto del apoderado</th><th>Estado</th><th>Próxima acción o causa</th><th>Última consulta</th></tr></thead>
   <tbody>
@@ -35,4 +35,5 @@
   {% empty %}<tr><td colspan="7">No hay estudiantes que coincidan con el filtro.</td></tr>{% endfor %}
   </tbody>
 </table></div>
+{% if registros.has_other_pages %}<p>{% if registros.has_previous %}<a href="?{{ filtros }}&pagina={{ registros.previous_page_number }}">Anterior</a> · {% endif %}Página {{ registros.number }} de {{ registros.paginator.num_pages }}{% if registros.has_next %} · <a href="?{{ filtros }}&pagina={{ registros.next_page_number }}">Siguiente</a>{% endif %}</p>{% endif %}
 {% endblock %}

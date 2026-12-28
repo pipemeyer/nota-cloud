@@ -8,6 +8,7 @@ Los grupos por defecto siguen la propuesta de pantallas del cliente y están por
 """
 
 from django.contrib.auth.models import Group, Permission
+from django.db import transaction
 
 APP = "matricula"
 
@@ -35,6 +36,7 @@ ROLES_POR_DEFECTO = {
 }
 
 
+@transaction.atomic  # si falta un permiso, no queda un grupo a medio crear
 def asegurar_roles():
     """Crea los grupos que falten. Uno que ya existe no se toca."""
     for nombre, codenames in ROLES_POR_DEFECTO.items():

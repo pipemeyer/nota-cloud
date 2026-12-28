@@ -56,7 +56,7 @@
 <div class="panel">
   {% if gestiones %}<ol class="historial" reversed>
   {% for g, puede_leer in gestiones %}
-    <li><b>{{ g.fecha|date:"d-m-Y" }} · {{ g.get_medio_display }}</b> · {{ g.get_estado_display }}<br>{% if puede_leer %}{{ g.nota|linebreaksbr }}{% else %}<em>Antecedente restringido: lo leen Dirección y quien lo anotó.</em>{% endif %}<br><span class="muted">Anotó {{ g.usuario.get_username }}</span></li>
+    <li><b>{{ g.fecha|date:"d-m-Y" }} · {{ g.get_medio_display }}</b> · {{ g.get_estado_display }}{% if g.detalle %} · {{ g.detalle }}{% endif %}<br>{% if puede_leer %}{{ g.nota|linebreaksbr }}{% else %}<em>Antecedente restringido: lo leen Dirección y quien lo anotó.</em>{% endif %}<br><span class="muted">Anotó {{ g.usuario.get_username }}</span></li>
   {% endfor %}
   </ol>{% else %}<p class="muted">Todavía no hay contactos anotados.</p>{% endif %}
 </div>

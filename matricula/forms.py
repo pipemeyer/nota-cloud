@@ -65,6 +65,7 @@ class GestionForm(forms.Form):
             "fecha": timezone.localdate(), "estado": registro.estado, "proxima_accion": registro.proxima_accion,
             "compromiso": registro.compromiso, "responsable": registro.responsable, "respaldo": registro.respaldo,
             "destino": registro.destino, "causa": registro.causa,
+            **(kwargs.get("initial") or {}),
         }
         super().__init__(*args, **kwargs)
         self.fields["estado"].choices = [(e.value, e.label) for e in registro.estados_posibles(usuario)]

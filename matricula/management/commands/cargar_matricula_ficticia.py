@@ -25,6 +25,7 @@ T, V, E, D, C = Registro.Tipo, Registro.Via, Registro.Estado, Registro.Destino, 
 
 NOMBRES = ["Emilia", "Martín", "Antonia", "Tomás", "Sofía", "Lucas", "Isidora", "Benjamín", "Josefa", "Mateo"]
 APELLIDOS = ["Rojas", "Pérez", "Muñoz", "Vidal", "Lagos", "González", "Fuentes", "Mora", "Araya", "Soto"]
+COLEGIOS = ["Alerce", "Arrayán", "Boldo", "Canelo", "Coihue", "Lenga", "Maitén", "Mañío", "Peumo", "Quillay"]
 NIVELES = [1, 3, 6, 9, 11, 13]
 ANIO = 2027
 
@@ -89,6 +90,9 @@ class Command(BaseCommand):
     def handle(self, *args, borrar=False, usuarios_demo=False, **options):
         if settings.BRAND["installation"] not in ("dev", "demo"):
             raise CommandError("Solo corre con NOTA_INSTALLATION=dev o demo: carga y borra datos de prueba.")
+        if usuarios_demo and settings.BRAND["installation"] == "demo" and not os.environ.get("NOTA_DEMO_CLAVE"):
+            # Las claves al azar se muestran en pantalla: en un servidor quedarían en sus registros.
+            raise CommandError("En la demo publicada, define NOTA_DEMO_CLAVE para crear las cuentas.")
         asegurar_roles()
         if borrar:
             for modelo in (Gestion, Registro, Curso, Colegio, Descarga, Etapa):
@@ -98,7 +102,7 @@ class Command(BaseCommand):
 
         self.azar = random.Random(2027)  # siempre los mismos datos
         self.hoy = timezone.localdate()
-        colegios = [Colegio.objects.create(nombre=f"Colegio Ficticio {x}") for x in ("Norte", "Sur")]
+        colegios = [Colegio.objects.create(nombre=f"Colegio Ficticio {x}") for x in COLEGIOS]
         # Autora de las gestiones de ejemplo; no puede ingresar.
         self.autor, _ = get_user_model().objects.get_or_create(
             username="demo.historial", defaults={"password": "!", "is_active": False},
@@ -109,8 +113,9 @@ class Command(BaseCommand):
         )
         self.registros, self.gestiones = [], []
         for n, colegio in enumerate(colegios):
+            self.por_curso = self.azar.randint(18, 34)  # para que los colegios no se vean iguales
             for anio in range(ANIO - 4, ANIO):
-                self._anio_cerrado(colegio, anio, salidas=22 - (anio - ANIO + 4) * 2 - n * 3)
+                self._anio_cerrado(colegio, anio, salidas=22 - (anio - ANIO + 4) * 2 - n)
             self._proceso_actual(colegio)
         Registro.objects.bulk_create(self.registros)
         Gestion.objects.bulk_create(self.gestiones)
@@ -157,7 +162,7 @@ class Command(BaseCommand):
     def _anio_cerrado(self, colegio, anio, salidas):
         """De los años anteriores se cargan solo las salidas, para los gráficos."""
         cursos = [
-            Curso.objects.create(colegio=colegio, anio=anio, nivel=n, letra="A", matricula_total=self.azar.randint(28, 40))
+            Curso.objects.create(colegio=colegio, anio=anio, nivel=n, letra="A", matricula_total=self.azar.randint(25, 40))
             for n in NIVELES
         ]
         for i in range(salidas):
@@ -171,7 +176,7 @@ class Command(BaseCommand):
                 vacantes=None if i == 4 else self.azar.randint(0, 8),
                 vacantes_fecha=None if i == 4 else self.hoy - timedelta(days=4),
             )
-            for _ in range(self.azar.randint(20, 32)):
+            for _ in range(self.por_curso + self.azar.randint(-3, 3)):
                 self._registro(curso, T.CONTINUIDAD, V.VIGENTE, E.RENOVADO, self.azar.randint(5, 30))
             for _ in range(self.azar.randint(2, 5)):
                 self._registro(curso, T.NUEVO, V.SAE, E.MATRICULADO, self.azar.randint(5, 20))

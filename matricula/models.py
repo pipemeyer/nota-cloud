@@ -392,14 +392,23 @@ class Registro(models.Model):
         self.estado = estado
         self.proxima_accion = proxima_accion.strip() if en_gestion else ""
         self.compromiso = compromiso if en_gestion else None
-        self.respaldo = respaldo.strip() if logrado else ""
-        self.fecha_matricula = fecha if logrado else None
+        if logrado:
+            self.respaldo, self.fecha_matricula = respaldo.strip(), fecha
+        elif estado != self.Estado.RETIRADO:  # quien se retira sí estuvo matriculado
+            self.respaldo, self.fecha_matricula = "", None
         self.destino = destino if con_motivo else ""
         self.causa = causa if con_motivo else ""
         self.actualizado_por = usuario
         self.save()
+        # El caso puede cambiar después: el folio o el motivo de este momento quedan en el historial.
+        detalle = ""
+        if logrado:
+            detalle = f"Respaldo: {self.respaldo}"
+        elif con_motivo:
+            detalle = f"{self.get_destino_display()}: {self.get_causa_display().lower()}"
         return Gestion.objects.create(
             registro=self, usuario=usuario, fecha=fecha, medio=medio, nota=nota.strip(), estado=estado,
+            detalle=detalle,
         )
 
     def _pasa_a_direccion(self, nuevo):
@@ -423,6 +432,7 @@ class Gestion(models.Model):
     medio = models.CharField(max_length=12, choices=Medio.choices)
     nota = models.TextField("qué se conversó", max_length=600)
     estado = models.CharField("resultado", max_length=20, choices=Registro.Estado.choices)
+    detalle = models.CharField(max_length=160, blank=True)
     # PROTECT: una cuenta con historial se desactiva, no se borra.
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     creado = models.DateTimeField(auto_now_add=True)

@@ -1,6 +1,10 @@
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, F, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -9,7 +13,7 @@ from django.views.decorators.http import require_POST
 
 from . import permisos, planilla
 from .forms import GestionForm, RegistroForm, VacantesForm
-from .models import Descarga, Etapa, Nivel, Registro
+from .models import Colegio, Curso, Descarga, Etapa, Nivel, Registro
 
 # Situaciones del listado: las nóminas que pide el nivel central y las demás.
 SITUACIONES = {
@@ -107,6 +111,32 @@ def _por_nivel(alcance):
     return filas
 
 
+def _por_colegio(alcance):
+    """La red: una fila por colegio, de menor a mayor avance."""
+    casos = {
+        f["colegio"]: f for f in alcance["registros"].order_by().values(colegio=F("curso__colegio")).annotate(
+            **Registro.conteos(),
+            direccion=Count("pk", filter=Registro.q_derivado()),
+            vencidos=Count("pk", filter=Registro.q_vencido()),
+        )
+    }
+    cupos = dict(alcance["cursos"].exclude(letra="").order_by().values_list("colegio").annotate(Sum("cupo")))
+    en_cursos = dict(
+        alcance["registros"].exclude(curso__letra="").filter(estado__in=Registro.ESTADOS_LOGRADOS)
+        .order_by().values_list("curso__colegio").annotate(Count("pk"))
+    )
+    filas = []
+    for colegio in alcance["colegios"]:
+        f = casos.get(colegio.pk, {})
+        filas.append({
+            **f, "colegio": colegio,
+            "avance": _porcentaje(f["matriculados"], f["potenciales"]) if f.get("potenciales") else None,
+            "ocupacion": _porcentaje(en_cursos.get(colegio.pk, 0), cupos[colegio.pk]) if cupos.get(colegio.pk) else None,
+        })
+    # Sin estudiantes registrados va primero: también hay que mirarlo.
+    return sorted(filas, key=lambda f: -1 if f["avance"] is None else f["avance"])
+
+
 @requiere(permisos.VER)
 def resumen(request):
     """Lo importante del proceso y los motivos. El detalle va en tablas()."""
@@ -139,6 +169,7 @@ def resumen(request):
             "vacantes": alcance["cursos"].aggregate(n=Sum("vacantes"))["n"],
             "sin_consultas": registros.exclude(estado__in=Registro.ESTADOS_CERRADOS).filter(gestiones=None).count(),
         },
+        "red": _por_colegio(alcance) if not alcance["colegio"] and len(alcance["colegios"]) > 1 else None,
         "avance": _porcentaje(totales["matriculados"], totales["potenciales"]),
         "ocupacion": _porcentaje(sum(c.matriculados for c in con_cupo), sum(c.cupo for c in con_cupo)),
         "prioridades": sorted((f for f in niveles if f["pendientes"]), key=lambda f: -f["pendientes"])[:4],
@@ -178,14 +209,18 @@ def registros_lista(request):
     if curso:
         registros = registros.filter(curso=curso)
     # Primero a quienes nadie ha contactado y después los contactos más antiguos.
-    registros = registros.order_by(F("ultima_consulta").asc(nulls_first=True), "estudiante")
+    registros = registros.order_by(F("ultima_consulta").asc(nulls_first=True), "estudiante", "pk")
     return render(request, "matricula/registros_lista.html", {
         **alcance,
         "etapas": Etapa.situacion(alcance["anio"]),
-        "registros": registros,
+        "registros": Paginator(registros, 100).get_page(request.GET.get("pagina")),
         "curso": curso,
         "situacion": situacion,
         "solo_vencidos": solo_vencidos,
+        "filtros": urlencode({
+            "anio": alcance["anio"], "colegio": alcance["colegio"].pk if alcance["colegio"] else "",
+            "situacion": situacion, "curso": curso.pk if curso else "", "vencidos": "1" if solo_vencidos else "",
+        }),
         "situaciones": [(clave, nombre) for clave, (nombre, _) in SITUACIONES.items()],
     })
 
@@ -219,7 +254,13 @@ def registro_detalle(request, pk):
     })
 
 
+@transaction.atomic
 def _guardar_registro(request, registro, titulo):
+    if request.method == "POST":
+        # De a uno por colegio: así dos personas a la vez no ingresan al mismo estudiante.
+        list(Colegio.objects.select_for_update().filter(
+            pk__in=Curso.objects.filter(pk=_entero(request.POST.get("curso"))).values("colegio"),
+        ))
     form = RegistroForm(request.POST or None, instance=registro, cursos=permisos.cursos_visibles(request.user))
     if request.method == "POST" and form.is_valid():
         guardado = form.save(commit=False)
@@ -251,8 +292,9 @@ def vacantes(request, pk):
     form = VacantesForm(request.POST or None, instance=curso)
     if request.method == "POST" and form.is_valid():
         curso = form.save(commit=False)
-        curso.vacantes_fecha = timezone.localdate() if curso.vacantes is not None else None
-        curso.vacantes_usuario = request.user
+        if form.changed_data != ["cupo"]:  # corregir solo el cupo no actualiza lo informado
+            curso.vacantes_fecha = timezone.localdate() if curso.vacantes is not None else None
+            curso.vacantes_usuario = request.user
         curso.save()
         messages.success(request, f"Se guardaron el cupo y las vacantes de {curso.nombre}.")
         return redirect("matricula:tablas")

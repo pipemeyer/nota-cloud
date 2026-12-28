@@ -1,5 +1,6 @@
 from datetime import timedelta
 from io import BytesIO, StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
@@ -113,8 +114,18 @@ class SeguimientoTests(Base):
         motivo = {"destino": "otro_colegio", "causa": "domicilio"}
         with self.assertRaises(ValidationError):
             self.anotar(self.antiguo, E.RETIRADO, **motivo)
-        self.anotar(self.antiguo, E.RENOVADO)
+        self.anotar(self.antiguo, E.RENOVADO, respaldo="MAT-7")
         self.anotar(self.antiguo, E.RETIRADO, **motivo)
+        self.assertEqual((self.antiguo.respaldo, self.antiguo.fecha_matricula), ("MAT-7", timezone.localdate()))
+
+    def test_el_historial_conserva_folio_y_motivo_aunque_el_caso_se_reabra(self):
+        self.anotar(self.antiguo, E.RENOVADO, respaldo="MAT-7")
+        self.anotar(self.antiguo, E.NO_CONTINUA, destino="otro_colegio", causa="domicilio")
+        self.anotar(self.antiguo, E.RESERVA)
+        self.assertEqual(
+            [g.detalle for g in self.antiguo.gestiones.all()],
+            ["", "Otro colegio: cambio de domicilio", "Respaldo: MAT-7"],
+        )
 
     def test_via_y_tipo_deben_calzar(self):
         self.sae.via = V.VIGENTE
@@ -272,9 +283,42 @@ class PantallasTests(Base):
         self.client.post(reverse("matricula:vacantes", args=[self.curso.pk]), {"cupo": "2", "vacantes": "0"})
         self.curso.refresh_from_db()
         self.assertEqual((self.curso.vacantes, self.curso.vacantes_fecha), (0, timezone.localdate()))
+        # Corregir solo el cupo no cambia la fecha de las vacantes; confirmar el mismo número, sí.
+        ayer = timezone.localdate() - timedelta(days=1)
+        Curso.objects.filter(pk=self.curso.pk).update(vacantes_fecha=ayer, cupo=3)
+        for fecha in (ayer, timezone.localdate()):
+            self.client.post(reverse("matricula:vacantes", args=[self.curso.pk]), {"cupo": "2", "vacantes": "0"})
+            self.curso.refresh_from_db()
+            self.assertEqual(self.curso.vacantes_fecha, fecha)
         self.anotar(self.sae, E.MATRICULADO)
         curso, = self.client.get(reverse("matricula:tablas")).context["cursos"]
         self.assertEqual((curso.cupo, curso.ocupacion), (2, 50))
+
+
+class RedTests(Base):
+    def test_central_compara_colegios_y_cada_colegio_ve_solo_lo_suyo(self):
+        Colegio.objects.create(nombre="Vacío")
+        self.anotar(self.antiguo, E.RENOVADO)
+        url = reverse("matricula:resumen")
+        self.client.force_login(self.central)
+        red = self.client.get(url).context["red"]
+        self.assertEqual([(f["colegio"].nombre, f["avance"]) for f in red], [("Vacío", None), ("Sur", 0), ("Norte", 50)])
+        self.assertEqual(red[2]["ocupacion"], 2)  # 1 de 45
+        self.assertIsNone(self.client.get(url, {"colegio": self.norte.pk}).context["red"])
+        self.client.force_login(self.encargado)
+        respuesta = self.client.get(url)
+        self.assertIsNone(respuesta.context["red"])
+        self.assertNotContains(respuesta, "Sur")
+
+    def test_registro_se_ve_por_paginas_y_conserva_el_filtro(self):
+        Registro.objects.bulk_create(
+            Registro(estudiante=f"E{n}", apoderado="A", tipo=T.NUEVO, via=V.WEB, curso=self.curso) for n in range(120)
+        )
+        self.client.force_login(self.encargado)
+        respuesta = self.client.get(reverse("matricula:registros"), {"situacion": "captacion"})
+        self.assertEqual(respuesta.context["registros"].paginator.count, 121)
+        self.assertContains(respuesta, "situacion=captacion")
+        self.assertContains(respuesta, "pagina=2")
 
 
 class EtapaTests(Base):
@@ -360,3 +404,17 @@ class CargaFicticiaTests(TestCase):
     def test_no_corre_en_un_cliente(self):
         with self.assertRaises(CommandError):
             call_command("cargar_matricula_ficticia", borrar=True)
+
+    @override_settings(BRAND={"name": "x", "installation": "demo", "primary_color": "", "logo_url": ""})
+    @patch.dict("os.environ", {"NOTA_DEMO_CLAVE": ""})
+    def test_en_la_demo_no_muestra_claves_al_azar(self):
+        with self.assertRaises(CommandError):
+            call_command("cargar_matricula_ficticia", usuarios_demo=True)
+
+
+class RolesTests(TestCase):
+    def test_si_falta_un_permiso_no_queda_un_grupo_a_medias(self):
+        with patch.dict("matricula.permisos.ROLES_POR_DEFECTO", {"Roto": ["no_existe"]}, clear=True):
+            with self.assertRaises(RuntimeError):
+                asegurar_roles()
+        self.assertFalse(Group.objects.filter(name="Roto").exists())

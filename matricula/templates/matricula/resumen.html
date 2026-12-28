@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Matrícula {{ anio }}{% endblock %}
 {% block contenido %}
-<h1>Matrícula {{ anio }}</h1>
+<h1>Matrícula {{ anio }}{% if colegio %} · {{ colegio }}{% elif red %} · Toda la red{% endif %}</h1>
 <p class="bajada">Lo importante del proceso. El detalle está en las tablas.</p>
 {% include "matricula/_etapa.html" %}
 {% if not colegios %}<p class="aviso">Tu cuenta todavía no tiene un colegio asignado. Pídelo a quien administra el sistema.</p>{% else %}
@@ -23,6 +23,21 @@
 {% if prioridades %}<p><strong>Niveles con más pendientes:</strong> {% for p in prioridades %}{{ p.nombre }} ({{ p.pendientes }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
 {% if totales.sin_consultas %}<p class="aviso">Nadie ha contactado todavía a {{ totales.sin_consultas }} familia{{ totales.sin_consultas|pluralize }} con el proceso abierto. Aparecen primero en el <a href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}">registro</a>.</p>{% endif %}
 
+{% if red %}
+<h2>Los {{ red|length }} colegios de la red</h2>
+<div class="tabla"><table>
+  <thead><tr><th>Colegio</th><th>Avance</th><th>Matriculados</th><th>Pendientes</th><th>% ocupado</th><th>En Dirección</th><th>Vencidas</th></tr></thead>
+  <tbody>
+  {% for f in red %}
+    <tr><td><a href="?anio={{ anio }}&colegio={{ f.colegio.pk }}">{{ f.colegio }}</a></td>
+    {% if f.avance is None %}<td colspan="6"><span class="gris">Sin estudiantes registrados</span></td>
+    {% else %}<td>{{ f.avance }}% <progress max="100" value="{{ f.avance }}" aria-hidden="true"></progress></td><td>{{ f.matriculados }} de {{ f.potenciales }}</td><td>{{ f.pendientes }}</td>
+      <td>{% if f.ocupacion is None %}—{% else %}{{ f.ocupacion }}%{% endif %}</td><td>{{ f.direccion }}</td><td>{{ f.vencidos }}</td>{% endif %}</tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="muted">Primero van los de menor avance. Elige un colegio para ver su detalle.</p>
+{% endif %}
 <p><a href="{% url 'matricula:tablas' %}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}">Ver las tablas completas por nivel y por curso</a></p>
 
 <h2>Por qué se van</h2>
