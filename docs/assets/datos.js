@@ -292,33 +292,32 @@ var PANEL_MATRICULA = {
 var PROCESO = {
   anio:"2027",
   vigente:"2027-11-30", // desde aquí hay que cargar el calendario 2028
-  fuente:"https://www.diariooficial.interior.gob.cl/publicaciones/2026/03/19/44404/01/2781429.pdf",
-  inicial:"sur",
-  zonas:{
-    norte:"Arica y Parinacota a Valparaíso",
-    rm:"Región Metropolitana",
-    sur:"O'Higgins a Los Lagos",
-    austral:"Aysén y Magallanes"
-  },
-  etapas:[
-    {nombre:"Reporte de cupos", desde:"2026-05-04", hasta:"2026-06-11", orden:2, hacer:"Informar a Mineduc los cupos por nivel del año siguiente."},
-    {nombre:"Postulación principal", desde:"2026-08-04", hasta:"2026-08-27", orden:2, hacer:"Difundir el colegio y orientar a las familias para que postulen en el SAE."},
-    {nombre:"Resultados y respuesta de las familias", desde:"2026-10-15", hasta:"2026-10-21", orden:2, hacer:"Contactar a los asignados para que acepten su vacante a tiempo."},
-    {nombre:"Resultados de listas de espera", desde:"2026-10-28", hasta:"2026-10-29", orden:2, hacer:"Contactar a quienes obtuvieron vacante desde la lista de espera."},
-    {nombre:"Postulación complementaria", desde:"2026-11-10", hasta:"2026-11-17", orden:2, hacer:"Avisar a las familias sin colegio que pueden postular a los cupos que quedan."},
-    {nombre:"Resultados complementarios", desde:"2026-12-01", hasta:"2026-12-03", orden:2, hacer:"Recibir la lista de asignados y preparar la matrícula."},
-    {nombre:"Matrícula de antiguos y asignados por SAE", desde:"2026-12-09", hasta:{norte:"2026-12-22", rm:"2026-12-22", sur:"2026-12-22", austral:"2026-12-29"}, orden:1,
-      hacer:"Matricular a los antiguos y a los asignados, y registrar la prematrícula en SIGE. El asignado que no se matricula en el plazo pierde su vacante."},
-    {nombre:"Anótate en la Lista: repitentes", desde:"2026-12-09", hasta:"2026-12-10", orden:2, hacer:"Recibir a los repitentes que pidieron vacante."},
-    {nombre:"Anótate en la Lista: estudiantes sin asignación", desde:"2026-12-11", hasta:{norte:"2026-12-13", rm:"2026-12-17", sur:"2026-12-15", austral:"2026-12-15"}, orden:2,
-      hacer:"Recibir a los estudiantes sin asignación que pidieron vacante."},
-    {nombre:"Anótate en la Lista: público general", desde:{norte:"2026-12-14", rm:"2026-12-18", sur:"2026-12-16", austral:"2026-12-16"}, orden:2,
-      hacer:"Llenar las vacantes con quienes se anotan. La familia tiene 2 días hábiles para responder, así que conviene llamarla. A los asignados que no se matricularon, invitarlos a anotarse."},
-    {nombre:"Solicitud de reducción de cupos", desde:"2026-12-21", hasta:"2027-01-29", orden:3, hacer:"Decidir con el director si se pide reducir cupos."}
+  // Fuente: https://www.diariooficial.interior.gob.cl/publicaciones/2026/03/19/44404/01/2781429.pdf
+  // Zonas: norte (Arica y Parinacota a Valparaíso), rm, sur (O'Higgins a Los Lagos) y austral (Aysén y Magallanes).
+  zona:"sur",
+  // Línea de tiempo del aviso. grupo une cada paso con sus etapas; cuando es la fecha de un paso interno.
+  pasos:[
+    {nombre:"Cupos", grupo:"cupos"},
+    {nombre:"Postulación", grupo:"postulacion"},
+    {nombre:"Matrícula", grupo:"matricula"},
+    {nombre:"Anótate en la Lista", grupo:"anotate"},
+    {nombre:"Retorno de pendientes", cuando:"Marzo"}
   ],
-  internas:[
-    {nombre:"Entrega de la cartera de verano al nivel central", cuando:"Antes de las vacaciones"},
-    {nombre:"Retorno y reasignación de los casos pendientes", cuando:"Comienzos de marzo"}
+  etapas:[
+    {nombre:"Reporte de cupos", grupo:"cupos", desde:"2026-05-04", hasta:"2026-06-11", orden:2, hacer:"Informa a Mineduc los cupos por nivel.", ir:["cursos","Ver cupos"]},
+    {nombre:"Postulación principal", grupo:"postulacion", desde:"2026-08-04", hasta:"2026-08-27", orden:2, hacer:"Orienta a las familias para que postulen en el SAE."},
+    {nombre:"Resultados y respuesta de las familias", grupo:"postulacion", desde:"2026-10-15", hasta:"2026-10-21", orden:2, hacer:"Llama a los asignados para que acepten su vacante."},
+    {nombre:"Resultados de listas de espera", grupo:"postulacion", desde:"2026-10-28", hasta:"2026-10-29", orden:2, hacer:"Llama a quienes obtuvieron vacante en la lista de espera."},
+    {nombre:"Postulación complementaria", grupo:"postulacion", desde:"2026-11-10", hasta:"2026-11-17", orden:2, hacer:"Avisa a las familias sin colegio que aún pueden postular."},
+    {nombre:"Resultados complementarios", grupo:"postulacion", desde:"2026-12-01", hasta:"2026-12-03", orden:2, hacer:"Recibe la lista de asignados y prepara la matrícula."},
+    {nombre:"Matrícula de antiguos y asignados por SAE", grupo:"matricula", desde:"2026-12-09", hasta:{norte:"2026-12-22", rm:"2026-12-22", sur:"2026-12-22", austral:"2026-12-29"}, orden:1,
+      hacer:"Matricula a los asignados dentro del plazo: después pierden su vacante."},
+    {nombre:"Anótate en la Lista: repitentes", grupo:"anotate", desde:"2026-12-09", hasta:"2026-12-10", orden:2, hacer:"Recibe a los repitentes que pidieron vacante."},
+    {nombre:"Anótate en la Lista: estudiantes sin asignación", grupo:"anotate", desde:"2026-12-11", hasta:{norte:"2026-12-13", rm:"2026-12-17", sur:"2026-12-15", austral:"2026-12-15"}, orden:2,
+      hacer:"Recibe a los estudiantes sin asignación que pidieron vacante."},
+    {nombre:"Anótate en la Lista: público general", grupo:"anotate", desde:{norte:"2026-12-14", rm:"2026-12-18", sur:"2026-12-16", austral:"2026-12-16"}, orden:2,
+      hacer:"Llama a las familias anotadas: tienen 2 días hábiles para responder."},
+    {nombre:"Solicitud de reducción de cupos", desde:"2026-12-21", hasta:"2027-01-29", orden:3, hacer:"Decide con el director si se pide reducir cupos.", ir:["cursos","Ver cupos"]}
   ]
 };
 

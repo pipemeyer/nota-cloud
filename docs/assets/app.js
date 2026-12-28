@@ -134,7 +134,7 @@ function cifrasColegios(colegios){
 function vistasMatricula(m){
   return '<div class="filtros"><label>Colegio<select id="colegio"><option value="">Toda la red ('+RED.length+' colegios)</option>'+RED.map(function(c, i){
     return '<option value="'+i+'">'+esc(c.nombre)+'</option>';
-  }).join("")+'</select></label></div><p class="muted">Colegios ficticios. El nivel central ve toda la red; cada colegio ve solo lo suyo.</p>'+
+  }).join("")+'</select></label><span class="badge">Datos de ejemplo</span></div>'+
     '<nav class="vistas" aria-label="Vistas de Matrícula">'+contenidoVistas(m).map(function(v){
       return '<a href="#'+v[0]+'">'+v[1]+'</a>';
     }).join("")+'</nav><div id="vistas"></div>';
@@ -147,7 +147,7 @@ function contenidoVistas(m){
     ["cursos", "Por nivel y curso", estadoMatricula()],
     ["registro", "Registro y seguimiento", registroCaptacion()+derivacionesCaptacion()],
     ["salidas", "Salidas", graficosSalidas()],
-    ["anual", "Indicadores por año", colegioElegido === "" || colegioElegido === "0" ? '<p class="muted">Ejemplo del '+esc(RED[0].nombre)+'.</p>'+panelMatricula() : '<p>Este panel solo tiene datos de ejemplo del '+esc(RED[0].nombre)+'.</p>'],
+    ["anual", "Indicadores por año", colegioElegido === "" || colegioElegido === "0" ? panelMatricula() : '<p>Por ahora, los indicadores por año están solo para el '+esc(RED[0].nombre)+'.</p>'],
     ["propuesta", "Propuesta", etapasCaptacion()+propuestaModulo(m)]
   ];
 }
@@ -170,7 +170,6 @@ function activarMatricula(m){
     document.getElementById("vistas").innerHTML = contenidoVistas(m).map(function(v){
       return '<div class="vista" data-vista="'+v[0]+'" tabindex="-1" aria-label="'+v[1]+'" role="region" hidden>'+v[2]+'</div>';
     }).join("");
-    activarEtapa();
     activarPanel();
     activarEstado();
     activarCaptacion();
@@ -209,7 +208,7 @@ function tablaColegios(){
     }).join("")+'</tr>';
   };
   return '<section class="panel" aria-labelledby="red-titulo"><h2 id="red-titulo">Comparación de la red, matrícula '+ESTADO_MATRICULA.anio+'</h2>'+
-    '<p class="muted">Colegios y cifras ficticias. Elige un colegio para ver su detalle.</p>'+
+    '<p class="muted">Elige un colegio para ver su detalle.</p>'+
     '<div class="tabla"><table role="table" class="cifras" id="red-tabla" aria-labelledby="red-titulo"><thead role="rowgroup"><tr role="row">'+
     ["Colegio"].concat(columnas).map(function(c){ return '<th role="columnheader" scope="col">'+esc(c)+'</th>'; }).join("")+'</tr></thead><tbody role="rowgroup">'+
     RED.map(function(c, i){ return fila(botonColegio(i), cifrasColegios([c]), String(i) === colegioElegido); }).join("")+
@@ -219,18 +218,12 @@ function tablaColegios(){
 function miles(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
 function porcentaje(parte, total){ return (parte / total * 100).toFixed(1).replace(".", ",") + "%"; }
 
-function fechaLarga(iso){
-  var meses = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
-  var f = iso.split("-").map(Number);
-  return f[2]+" de "+meses[f[1] - 1]+" de "+f[0];
-}
-
 function diasEntre(a, b){ return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); }
 
 function etapasDeZona(zona){
   var fecha = function(f){ return f && typeof f === "object" ? f[zona] : f; };
   return PROCESO.etapas.map(function(e){
-    return {nombre:e.nombre, hacer:e.hacer, orden:e.orden, desde:fecha(e.desde), hasta:fecha(e.hasta)};
+    return {nombre:e.nombre, hacer:e.hacer, orden:e.orden, grupo:e.grupo, ir:e.ir, desde:fecha(e.desde), hasta:fecha(e.hasta)};
   });
 }
 
@@ -239,69 +232,59 @@ function estadoEtapa(e, dia){
   return e.hasta && dia > e.hasta ? "Terminada" : "En curso";
 }
 
-function plazoEtapa(e){ return e.hasta ? "Hasta el "+fechaLarga(e.hasta) : "Desde el "+fechaLarga(e.desde)+", sin día de término fijado"; }
-
-function proximaFecha(etapas, dia){
-  var hitos = [];
-  etapas.forEach(function(e){
-    if(e.desde > dia) hitos.push({fecha:e.desde, texto:"empieza «"+e.nombre+"»"});
-    if(e.hasta && e.hasta >= dia) hitos.push({fecha:e.hasta, texto:"termina «"+e.nombre+"»"});
-  });
-  if(!hitos.length) return "No quedan fechas oficiales del proceso "+PROCESO.anio+".";
-  hitos.sort(function(a, b){ return a.fecha.localeCompare(b.fecha); });
-  var mismas = hitos.filter(function(h){ return h.fecha === hitos[0].fecha; }).map(function(h){ return h.texto; });
-  var n = diasEntre(dia, hitos[0].fecha);
-  return fechaLarga(hitos[0].fecha)+" ("+(n === 0 ? "hoy" : n === 1 ? "mañana" : "en "+n+" días")+"): "+mismas.join(" y ")+".";
+function fechaBreve(iso){
+  var f = iso.split("-").map(Number);
+  return f[2]+" "+["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][f[1] - 1];
 }
 
-function datosEtapa(zona, dia){
-  var etapas = etapasDeZona(zona);
-  var curso = etapas.filter(function(e){ return estadoEtapa(e, dia) === "En curso"; }).sort(function(a, b){ return a.orden - b.orden; });
-  if(dia > PROCESO.vigente) return '<p class="etapa">Falta cargar el calendario del proceso siguiente</p>';
-  var html = curso.length ?
-    '<p class="etapa">'+esc(curso[0].nombre)+'</p><p class="muted">'+plazoEtapa(curso[0])+' · Zona: '+esc(PROCESO.zonas[zona])+'</p><p><strong>Qué toca hacer:</strong> '+esc(curso[0].hacer)+'</p>'+
-    curso.slice(1).map(function(e){
-      return '<p><strong>También en curso:</strong> '+esc(e.nombre)+'. '+plazoEtapa(e)+'. '+esc(e.hacer)+'</p>';
-    }).join("") :
-    '<p class="etapa">Entre etapas</p><p>Hoy no hay una etapa oficial en curso.</p>';
-  return html+'<p><strong>Próxima fecha:</strong> '+esc(proximaFecha(etapas, dia))+'</p>'+
-    '<details><summary>Ver todas las etapas</summary><ol class="etapas">'+etapas.map(function(e){
-      var estado = estadoEtapa(e, dia);
-      return '<li'+(estado === "En curso" ? ' class="actual" aria-current="step"' : '')+'><span>'+esc(e.nombre)+'<span class="muted">'+fechaCorta(e.desde)+(e.hasta ? " al "+fechaCorta(e.hasta) : " en adelante")+'</span></span><span class="badge'+(estado === "En curso" ? ' warn' : '')+'">'+estado+'</span></li>';
-    }).join("")+PROCESO.internas.map(function(e){
-      return '<li><span>'+esc(e.nombre)+'<span class="muted">'+esc(e.cuando)+'. Etapa interna del colegio</span></span><span class="badge">Fecha por fijar</span></li>';
-    }).join("")+'</ol></details>';
+function tramoFechas(desde, hasta){ return hasta ? fechaBreve(desde)+" al "+fechaBreve(hasta) : "Desde el "+fechaBreve(desde); }
+
+// El próximo término de una etapa en curso o, si no hay, el próximo inicio.
+function proximoPlazo(etapas, dia){
+  var primera = function(campo, lista){
+    return lista.sort(function(a, b){ return a[campo].localeCompare(b[campo]); })[0];
+  };
+  var cierra = primera("hasta", etapas.filter(function(e){ return e.hasta && estadoEtapa(e, dia) === "En curso"; }));
+  if(cierra) return {fecha:cierra.hasta, texto:"Termina: "+cierra.nombre};
+  var abre = primera("desde", etapas.filter(function(e){ return e.desde > dia; }));
+  return abre ? {fecha:abre.desde, texto:"Empieza: "+abre.nombre} : null;
+}
+
+// Pasos de la línea de tiempo. Cada uno reúne las etapas oficiales de su grupo; los internos solo traen el texto de la fecha.
+function pasosEtapa(etapas, actual, dia){
+  return PROCESO.pasos.map(function(p){
+    var suyas = etapas.filter(function(e){ return p.grupo && e.grupo === p.grupo; });
+    var esActual = !!actual && !!p.grupo && actual.grupo === p.grupo;
+    var lista = suyas.length && suyas.every(function(e){ return estadoEtapa(e, dia) === "Terminada"; });
+    var desde = suyas.map(function(e){ return e.desde; }).sort()[0];
+    var abierta = suyas.some(function(e){ return !e.hasta; });
+    var hasta = abierta ? "" : suyas.map(function(e){ return e.hasta; }).sort().pop();
+    return {nombre:p.nombre, fecha:p.cuando || (esActual ? tramoFechas(actual.desde, actual.hasta) : tramoFechas(desde, hasta)), clase:esActual ? "actual" : lista ? "lista" : ""};
+  });
 }
 
 function avisoEtapa(){
-  return '<section class="aviso-etapa" aria-labelledby="pro-titulo"><h2 id="pro-titulo">En qué parte del proceso estamos</h2>'+
-    '<div id="pro-datos" aria-live="polite"></div>'+
-    '<details><summary>Cambiar la zona o la fecha</summary><div class="filtros"><label>Zona del colegio<select id="pro-zona">'+Object.keys(PROCESO.zonas).map(function(z){
-      return '<option value="'+z+'"'+(z === PROCESO.inicial ? ' selected' : '')+'>'+esc(PROCESO.zonas[z])+'</option>';
-    }).join("")+'</select></label><label>Ver el aviso en otra fecha<input type="date" id="pro-dia" value="'+hoy()+'"></label></div></details>'+
-    '<p class="muted">Fechas del <a href="'+PROCESO.fuente+'">calendario oficial de admisión '+PROCESO.anio+'</a>.</p></section>';
-}
-
-function activarEtapa(){
-  var zona = document.getElementById("pro-zona"), dia = document.getElementById("pro-dia");
-  if(!zona) return;
-  var pintar = function(){
-    var abierto = document.querySelector("#pro-datos details[open]");
-    document.getElementById("pro-datos").innerHTML = datosEtapa(zona.value, dia.value || hoy());
-    var lista = document.querySelector("#pro-datos details");
-    if(abierto && lista) lista.open = true;
-  };
-  zona.addEventListener("change", pintar);
-  dia.addEventListener("change", pintar);
-  pintar();
+  var dia = hoy(), etapas = etapasDeZona(PROCESO.zona);
+  if(dia > PROCESO.vigente) return '';
+  var actual = etapas.filter(function(e){ return estadoEtapa(e, dia) === "En curso"; }).sort(function(a, b){ return a.orden - b.orden; })[0];
+  var plazo = proximoPlazo(etapas, dia), n = plazo ? diasEntre(dia, plazo.fecha) : 0;
+  return '<section class="aviso-etapa" aria-labelledby="pro-titulo"><div class="cabeza"><div><p class="muted">Etapa actual</p><h2 id="pro-titulo">'+esc(actual ? actual.nombre : "Entre etapas")+'</h2></div>'+
+    (plazo ? '<div><p class="muted">Próximo plazo</p><p class="plazo">'+fechaBreve(plazo.fecha)+' <span class="badge warn">'+(n === 0 ? "Hoy" : n === 1 ? "Mañana" : "En "+n+" días")+'</span></p><p class="muted">'+esc(plazo.texto)+'</p></div>' : '')+'</div>'+
+    '<ol class="pasos">'+pasosEtapa(etapas, actual, dia).map(function(p){
+      return '<li class="'+p.clase+'"'+(p.clase === "actual" ? ' aria-current="step"' : '')+'>'+esc(p.nombre)+(p.clase === "lista" ? '<span class="solo-lector">, terminada</span>' : '')+'<span class="muted">'+esc(p.fecha)+'</span></li>';
+    }).join("")+'</ol>'+
+    (actual ? '<div class="accion"><p>'+esc(actual.hacer)+'</p><a class="boton" href="#'+(actual.ir ? actual.ir[0] : "registro")+'">'+(actual.ir ? actual.ir[1] : "Ver casos")+'</a></div>' : '')+
+    '<details><summary>Ver calendario</summary><ol class="etapas">'+etapas.map(function(e){
+      var estado = estadoEtapa(e, dia);
+      return '<li'+(estado === "En curso" ? ' class="actual"' : '')+'><span>'+esc(e.nombre)+'<span class="muted">'+tramoFechas(e.desde, e.hasta)+'</span></span><span class="badge'+(estado === "En curso" ? ' warn' : '')+'">'+estado+'</span></li>';
+    }).join("")+'</ol></details></section>';
 }
 
 function panelMatricula(){
   var anios = Object.keys(PANEL_MATRICULA.anios).map(function(a){
     return '<option'+(a === PANEL_MATRICULA.inicial ? ' selected' : '')+'>'+a+'</option>';
   }).join("");
-  return '<section class="panel" aria-labelledby="panel-titulo"><h2 id="panel-titulo">Panel de ejemplo</h2>'+
-    '<p class="muted">Cifras ficticias. Cambia el año o el perfil para ver cómo responde el panel.</p>'+
+  return '<section class="panel" aria-labelledby="panel-titulo"><h2 id="panel-titulo">Indicadores por año: '+esc(RED[0].nombre)+'</h2>'+
     '<div class="filtros"><label>Año<select id="panel-anio">'+anios+'</select></label>'+
     '<label>Ver como<select id="panel-perfil"><option value="finanzas">Director con permiso financiero</option>'+
     '<option value="sin-montos">Perfil sin permiso financiero</option></select></label></div>'+
@@ -415,11 +398,11 @@ function resumenMatricula(){
   var prioridades = nivelesMatricula().sort(porPendientes).slice(0, enRed ? 6 : 4);
   var colegios = RED.map(function(c, i){ return {i:i, pendientes:cifrasColegios([c]).pendientes}; }).sort(porPendientes);
   return '<section class="panel" aria-labelledby="mon-titulo"><h2 id="mon-titulo">Lo importante de la matrícula '+anio+': '+(enRed ? "toda la red" : esc(RED[colegioElegido].nombre))+'</h2>'+
-    '<p class="muted">Cifras ficticias. Elige una tarjeta para ver el detalle; el registro trae solo algunos casos de ejemplo.</p><div class="datos">'+
+    '<p class="muted">Elige una tarjeta para ver el detalle.</p><div class="datos">'+
     tarjeta(enRed ? "colegios" : "cursos", "Avance de matrícula", porcentaje(t.matriculados, t.potencial), miles(t.matriculados)+" matriculados de "+miles(t.potencial)+" potenciales")+
     tarjeta("registro", "Antiguos sin renovar", miles(t.antiguos), "Continuidad pendiente", "antiguos")+
     tarjeta("registro", "SAE sin formalizar", miles(t.sae), "Asignados que no se matriculan", "sae")+
-    tarjeta("registro", "Por resolver del director", casosDelDirector(), "Casos de ejemplo derivados", "director")+
+    tarjeta("registro", "Por resolver del director", casosDelDirector(), "Casos derivados", "director")+
     tarjeta("cursos", "Cupos ocupados", porcentaje(t.matriculados, t.cupos), miles(t.cupos - t.matriculados)+" vacantes de "+miles(t.cupos)+" cupos")+
     tarjeta("salidas", "Salidas en "+SALIDAS.inicial, miles(t.salidas), "Causa principal: "+causasOrdenadas(SALIDAS.inicial, "")[0].causa.toLowerCase())+
     '</div><div class="graficos">'+
@@ -438,7 +421,7 @@ function estadoMatricula(){
     return '<thead role="rowgroup"><tr role="row">'+cols.map(function(c){ return '<th role="columnheader" scope="col">'+esc(c)+'</th>'; }).join("")+'</tr></thead>';
   };
   return '<section class="panel" aria-labelledby="est-titulo"><h2 id="est-titulo">Estado de matrícula '+ESTADO_MATRICULA.anio+' por nivel y curso</h2>'+
-    '<p class="muted">Cifras ficticias. Elige un nivel para ver '+(colegioElegido === "" ? "los colegios" : "sus cursos")+'. Cada curso tiene un cupo aproximado de 45. Las vacantes son los cupos menos los matriculados, y el % ocupado cuenta solo a los matriculados.</p>'+
+    '<p class="muted">Elige un nivel para ver '+(colegioElegido === "" ? "los colegios" : "sus cursos")+'. El % ocupado cuenta solo a los matriculados.</p>'+
     '<div class="filtros"><label>Nivel<select id="est-nivel"><option value="">Todos los niveles</option>'+CAPTACION.cursos.map(function(n, i){
       return '<option value="'+i+'">'+esc(n)+'</option>';
     }).join("")+'</select></label><button type="button" id="est-bajar">Descargar para Excel</button></div>'+
@@ -511,7 +494,7 @@ function registroCaptacion(){
     return '<option value="'+t+'">'+esc(CAPTACION.tipos[t].nombre)+'</option>';
   }).join("");
   return '<section class="panel" aria-labelledby="cap-titulo"><h2 id="cap-titulo">Registro de captación '+CAPTACION.anio+'</h2>'+
-    '<p class="muted">Estudiantes nuevos y actuales que podrían continuar. Cada caso tiene responsable, próxima acción y fecha de cumplimiento. Personas ficticias: lo que agregues o cambies aquí se borra al recargar, así que no escribas datos reales.</p>'+
+    '<p class="muted">Familias nuevas y actuales, con su próxima acción y su plazo.</p>'+
     '<h3 class="solo-lector">Resumen</h3><div id="cap-resumen" class="datos"></div>'+
     '<div class="filtros"><label>Mostrar<select id="cap-filtro">'+Object.keys(FILTROS_CAPTACION).map(function(f){
       return '<option value="'+f+'">'+FILTROS_CAPTACION[f].nombre+'</option>';
@@ -520,7 +503,7 @@ function registroCaptacion(){
     ["Estudiante","Tipo y origen","Curso "+CAPTACION.anio,"Estado","Próxima acción o causa","Última consulta"].map(function(c){
       return '<th role="columnheader" scope="col">'+c+'</th>';
     }).join("")+'</tr></thead><tbody role="rowgroup" id="cap-filas"></tbody></table></div>'+
-    '<details class="agregar"><summary>Agregar al registro</summary><form id="cap-form" autocomplete="off"><div class="campos">'+
+    '<details class="agregar"><summary>Agregar al registro</summary><p class="muted">No escribas datos reales: esta versión no guarda los cambios.</p><form id="cap-form" autocomplete="off"><div class="campos">'+
     (colegioElegido === "" ? '<label>Colegio<select name="colegio">'+RED.map(function(c, i){ return '<option value="'+i+'">'+esc(c.nombre)+'</option>'; }).join("")+'</select></label>' : '')+
     '<label>Tipo<select name="tipo">'+tipos+'</select></label>'+
     '<label>Estudiante<input name="estudiante" required maxlength="80"></label>'+
@@ -730,7 +713,7 @@ function filasDerivadas(){
 
 function derivacionesCaptacion(){
   return '<section class="panel" aria-labelledby="der-titulo"><h2 id="der-titulo">Derivaciones al director</h2>'+
-    '<p class="muted">Llegan aquí la indecisión después del segundo contacto, los casos borde y los cambios de colegio por fuerza mayor. Solo el director ve el detalle de un caso borde y valida un cierre.</p>'+
+    '<p class="muted">Casos que necesitan una decisión del director.</p>'+
     '<div class="tabla"><table role="table" class="captacion" aria-labelledby="der-titulo"><thead role="rowgroup"><tr role="row">'+
     ["Estudiante","Motivo","Decisión requerida","Resolución"].map(function(c){ return '<th role="columnheader" scope="col">'+c+'</th>'; }).join("")+
     '</tr></thead><tbody role="rowgroup" id="der-filas" tabindex="-1"></tbody></table></div></section>';
@@ -814,7 +797,7 @@ function graficosSalidas(){
     }).join("")+'</tr>';
   };
   return '<section class="panel" aria-labelledby="sal-titulo"><h2 id="sal-titulo">Salidas de estudiantes y sus causas</h2>'+
-    '<p class="muted">Cifras ficticias. Suma a quienes no renovaron para ese año y a quienes se retiraron durante el año.</p>'+
+    '<p class="muted">Suma a quienes no renovaron para ese año y a quienes se retiraron durante el año.</p>'+
     '<div class="graficos"><div><h3 id="sal-anios">Salidas por año</h3>'+
     '<p class="leyenda muted"><span><i class="retiros"></i>Se retiraron en el año</span><span><i class="no-renovaron"></i>No renovaron</span></p>'+
     '<ul class="columnas" aria-labelledby="sal-anios">'+columnas+'</ul></div>'+
