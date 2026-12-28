@@ -26,7 +26,7 @@ label{display:block;font-size:13px;color:var(--muted)}
 .side nav a:hover{background:var(--bg)}
 .side nav a.active{background:var(--bg);color:var(--accent);font-weight:500}
 .pie{margin-top:auto;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-#contenido{flex:1;padding:28px 32px;max-width:900px;min-width:0}
+#contenido{flex:1;padding:28px 32px;max-width:1800px;min-width:0}
 .banner{background:var(--card);border:0.5px dashed var(--warn);border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .card{display:block;background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:var(--text)}
@@ -52,7 +52,8 @@ a.card:hover{border-color:var(--accent)}
 .side .marca{color:var(--text);text-decoration:none}
 .side nav .grupo{font-size:12px;color:var(--muted);padding:10px 10px 4px;text-transform:none}
 .pie form{margin:0}
-#contenido{max-width:1100px}
+#contenido p:not(.aviso):not(.leyenda){max-width:900px}
+#contenido textarea{display:block;max-width:900px}
 h1+.bajada,.bajada{color:var(--muted);font-size:13px;margin:0 0 16px}
 h2{margin-top:22px}
 .tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
