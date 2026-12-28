@@ -1,0 +1,1 @@
+{% if pagina.has_other_pages %}<p>{% if pagina.has_previous %}<a href="?{{ filtros }}&pagina={{ pagina.previous_page_number }}">Anterior</a> · {% endif %}Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}{% if pagina.has_next %} · <a href="?{{ filtros }}&pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}</p>{% endif %}

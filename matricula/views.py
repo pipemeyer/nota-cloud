@@ -1,4 +1,5 @@
 from collections import Counter
+from datetime import date, timedelta
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -18,7 +19,7 @@ from django.views.decorators.http import require_POST
 
 from . import nomina, permisos, planilla
 from .forms import GestionForm, NominaForm, RegistroForm, VacantesForm
-from .models import Colegio, Curso, Descarga, Etapa, Nivel, Registro
+from .models import Colegio, Curso, Descarga, Etapa, Gestion, Nivel, Registro
 
 # Situaciones del listado: las nóminas que pide el nivel central y las demás.
 SITUACIONES = {
@@ -28,6 +29,14 @@ SITUACIONES = {
     "captacion": ("Interesados en captación", Registro.q_captacion()),
     "listos": ("Matriculados y renovados", Q(estado__in=Registro.ESTADOS_LOGRADOS)),
     "no_siguen": ("No siguen", Q(estado__in=Registro.ESTADOS_PERDIDOS)),
+}
+
+
+# Qué campos pide cada resultado al anotar una gestión.
+CAMPOS_POR_ESTADO = {
+    "con_motivo": Registro.ESTADOS_CON_MOTIVO,
+    "logrados": Registro.ESTADOS_LOGRADOS,
+    "cerrados": Registro.ESTADOS_CERRADOS,
 }
 
 
@@ -332,12 +341,181 @@ def registro_detalle(request, pk):
         "registro": registro,
         "gestiones": [(g, g.puede_leer(request.user)) for g in registro.gestiones.select_related("usuario")],
         "form": form,
-        "campos_por_estado": {
-            "con_motivo": Registro.ESTADOS_CON_MOTIVO,
-            "logrados": Registro.ESTADOS_LOGRADOS,
-            "cerrados": Registro.ESTADOS_CERRADOS,
-        },
+        "campos_por_estado": CAMPOS_POR_ESTADO,
     })
+
+
+def _colas():
+    """Lo que espera cada caso abierto, en orden de urgencia. Se arma en cada visita porque depende de la fecha de hoy."""
+    return {
+        "vencidos": ("Vencidos", Registro.q_vencido()),
+        "hoy": ("Para hoy", Registro.q_para_hoy()),
+        "sin_contactar": ("Sin contactar", Registro.q_sin_contactar()),
+    }
+
+
+def _responsable_propio(usuario):
+    """De quién son los casos que cada persona ve primero. Vacío: los de todos."""
+    if usuario.has_perm(permisos.VER_TODOS):
+        return ""
+    return Registro.Responsable.DIRECCION if usuario.has_perm(permisos.RESOLVER) else Registro.Responsable.ADMISION
+
+
+@requiere(permisos.VER, permisos.GESTIONAR)
+def trabajo(request):
+    """La pantalla del día de quien hace el seguimiento: a quién contactar y anotarlo ahí mismo."""
+    alcance = _alcance(request, request.GET)
+    responsable = request.GET.get("de", _responsable_propio(request.user))
+    if responsable not in Registro.Responsable.values:
+        responsable = ""
+    casos = alcance["registros"]
+    if responsable:
+        casos = casos.filter(responsable=responsable)
+    colas = _colas()
+    cola = request.GET.get("cola", "")
+    cola = cola if cola in colas else ""
+    filtros = {
+        "anio": alcance["anio"], "colegio": alcance["colegio"].pk if alcance["colegio"] else "",
+        "de": responsable, "cola": cola,
+    }
+    volver = f"{reverse('matricula:trabajo')}?{urlencode(filtros)}"
+
+    registro = form = None
+    if _entero(request.GET.get("caso")):
+        registro = get_object_or_404(alcance["registros"], pk=_entero(request.GET["caso"]))
+        if request.method == "POST":
+            sin_respuesta = "sin_respuesta" in request.POST
+            form = GestionForm(None if sin_respuesta else request.POST, registro=registro, usuario=request.user)
+            if sin_respuesta or form.is_valid():
+                try:
+                    if sin_respuesta:
+                        registro.anotar_sin_respuesta(request.user)
+                    else:
+                        registro.anotar(usuario=request.user, **form.cleaned_data)
+                except ValidationError as error:
+                    if sin_respuesta:
+                        messages.error(request, " ".join(error.messages))
+                        return redirect(volver)
+                    form.add_error(None, error)
+                else:
+                    messages.success(
+                        request, f"{registro.estudiante}: no contestó. Queda para el {registro.compromiso:%d-%m-%Y}."
+                        if sin_respuesta else f"{registro.estudiante}: quedó en «{registro.get_estado_display()}».",
+                    )
+                    return redirect(volver)
+        else:
+            form = GestionForm(registro=registro, usuario=request.user)
+
+    pendiente = Q(pk__in=[])
+    for _, filtro in colas.values():
+        pendiente |= filtro
+    lista = casos.filter(colas[cola][1] if cola else pendiente).con_ultima_consulta().annotate(
+        # Primero lo comprometido, desde lo más atrasado; después, a quien nadie ha contactado.
+        intentos=Count("gestiones"),
+    ).order_by(F("compromiso").asc(nulls_last=True), "estudiante", "pk")
+    pagina = Paginator(lista, 50).get_page(request.GET.get("pagina"))
+    ultimas = {}
+    for g in Gestion.objects.filter(registro__in=[r.pk for r in pagina]).order_by("fecha", "pk"):
+        ultimas[g.registro_id] = g
+    hoy = timezone.localdate()
+    return render(request, "matricula/trabajo.html", {
+        **alcance,
+        "etapas": Etapa.situacion(alcance["anio"]),
+        "pagina": pagina,
+        "casos": [(r, ultimas.get(r.pk), _lee(ultimas.get(r.pk), request.user)) for r in pagina],
+        "colas": [(clave, nombre, casos.filter(filtro).count()) for clave, (nombre, filtro) in colas.items()],
+        "cola": cola,
+        "hechas_hoy": Gestion.objects.filter(
+            registro__in=alcance["registros"].values("pk"), usuario=request.user, fecha=hoy,
+        ).count(),
+        "proximas": casos.filter(
+            compromiso__gt=hoy, compromiso__lte=hoy + timedelta(days=7),
+        ).exclude(estado__in=Registro.ESTADOS_CERRADOS).count(),
+        "de": responsable, "responsables": Registro.Responsable.choices,
+        "filtros": urlencode(filtros), "volver": volver, "hoy": hoy,
+        "registro": registro, "form": form, "campos_por_estado": CAMPOS_POR_ESTADO,
+    })
+
+
+def _lee(gestion, usuario):
+    return gestion is not None and gestion.puede_leer(usuario)
+
+
+def _periodo(parametros):
+    """Desde y hasta, por defecto los últimos siete días."""
+    hoy = timezone.localdate()
+    fechas = []
+    for campo, defecto in (("desde", hoy - timedelta(days=6)), ("hasta", hoy)):
+        try:
+            fechas.append(date.fromisoformat(parametros.get(campo, "")))
+        except ValueError:
+            fechas.append(defecto)
+    return min(fechas), max(fechas)
+
+
+def _datos_reporte(request, parametros):
+    """Los estudiantes del alcance y lo que se hizo con ellos en el período."""
+    alcance = _alcance(request, parametros)
+    desde, hasta = _periodo(parametros)
+    gestiones = Gestion.objects.filter(
+        registro__in=alcance["registros"].values("pk"), fecha__gte=desde, fecha__lte=hasta,
+    )
+    sin_gestion = parametros.get("mostrar") == "sin"
+    con_gestion = alcance["registros"].filter(pk__in=gestiones.values("registro"))
+    if sin_gestion:
+        registros = alcance["registros"].exclude(pk__in=gestiones.values("registro")).exclude(
+            estado__in=Registro.ESTADOS_CERRADOS,
+        )
+    else:
+        registros = con_gestion
+    return {
+        **alcance, "desde": desde, "hasta": hasta, "sin_gestion": sin_gestion, "gestiones": gestiones,
+        "con_gestion": con_gestion,
+        "registros": registros.con_ultima_consulta().order_by("curso__colegio__nombre", "estudiante", "pk"),
+    }
+
+
+@requiere(permisos.VER)
+def reporte(request):
+    """Todo lo que se hizo con cada estudiante o prospecto. Reemplaza la planilla que se mandaba."""
+    datos = _datos_reporte(request, request.GET)
+    gestiones = datos.pop("gestiones")
+    pagina = Paginator(datos.pop("registros"), 50).get_page(request.GET.get("pagina"))
+    por_registro = {}
+    for g in gestiones.filter(registro__in=[r.pk for r in pagina]).select_related("usuario"):
+        por_registro.setdefault(g.registro_id, []).append((g, g.puede_leer(request.user)))
+    resultados = dict(Registro.Estado.choices)
+    logradas = gestiones.filter(estado__in=Registro.ESTADOS_LOGRADOS).values("registro").distinct().count()
+    return render(request, "matricula/reporte.html", {
+        **datos,
+        "pagina": pagina,
+        "casos": [(r, por_registro.get(r.pk, [])) for r in pagina],
+        "total": gestiones.count(),
+        "trabajados": datos["con_gestion"].count(),
+        "logradas": logradas,
+        "sin_respuesta": gestiones.filter(detalle=Gestion.SIN_RESPUESTA).count(),
+        "por_persona": _barras(gestiones.order_by().values_list("usuario__username").annotate(n=Count("pk"))),
+        "por_resultado": _barras(
+            [(resultados[e], n) for e, n in gestiones.order_by().values_list("estado").annotate(n=Count("pk"))]
+        ),
+        "filtros": urlencode({
+            "anio": datos["anio"], "colegio": datos["colegio"].pk if datos["colegio"] else "",
+            "desde": datos["desde"].isoformat(), "hasta": datos["hasta"].isoformat(),
+            "mostrar": "sin" if datos["sin_gestion"] else "",
+        }),
+    })
+
+
+@require_POST
+@requiere(permisos.VER, permisos.EXPORTAR)
+def reporte_descargar(request):
+    datos = _datos_reporte(request, request.POST)
+    contenido, personas = planilla.crear_reporte(datos["registros"], datos["gestiones"])
+    colegios = [datos["colegio"]] if datos["colegio"] else datos["colegios"]
+    Descarga.objects.create(
+        usuario=request.user, anio=datos["anio"], personas=personas, colegios=", ".join(c.nombre for c in colegios),
+    )
+    return _excel(contenido, f"seguimiento-{datos['desde']:%Y-%m-%d}-al-{datos['hasta']:%Y-%m-%d}.xlsx")
 
 
 @transaction.atomic

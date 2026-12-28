@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import Curso, Gestion, Registro
+from .models import Curso, Gestion, Registro, proximo_dia_habil
 
 
 class RegistroForm(forms.ModelForm):
@@ -63,9 +63,14 @@ class GestionForm(forms.Form):
     causa = forms.ChoiceField(required=False, choices=[("", "Elegir")] + Registro.Causa.choices)
 
     def __init__(self, *args, registro, usuario, **kwargs):
+        # Una fecha que ya pasó no sirve para lo que sigue: se propone el próximo día hábil.
+        hoy = timezone.localdate()
+        compromiso = registro.compromiso
+        if compromiso is None or compromiso < hoy:
+            compromiso = proximo_dia_habil(hoy)
         kwargs["initial"] = {
             "fecha": timezone.localdate(), "estado": registro.estado, "proxima_accion": registro.proxima_accion,
-            "compromiso": registro.compromiso, "responsable": registro.responsable, "respaldo": registro.respaldo,
+            "compromiso": compromiso, "responsable": registro.responsable, "respaldo": registro.respaldo,
             "destino": registro.destino, "causa": registro.causa,
             **(kwargs.get("initial") or {}),
         }

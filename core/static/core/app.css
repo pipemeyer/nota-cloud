@@ -1,4 +1,4 @@
-:root{--bg:#f7f7f5;--card:#ffffff;--text:#1d1d1b;--muted:#6b6a64;--line:#e2e1dc;--accent:#185FA5;--ok:#3B6D11;--warn:#854F0B;--on-accent:#fff}
+:root{color-scheme:light dark;--bg:#f7f7f5;--card:#ffffff;--text:#1d1d1b;--muted:#6b6a64;--line:#e2e1dc;--accent:#185FA5;--ok:#3B6D11;--warn:#854F0B;--on-accent:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1c1a;--card:#262624;--text:#eeede8;--muted:#a3a29b;--line:#3a3a37;--accent:#85B7EB;--ok:#97C459;--warn:#EF9F27;--on-accent:#1c1c1a}}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.5}
@@ -196,3 +196,23 @@ select{-webkit-appearance:none;appearance:none;padding-right:38px;background-ima
 .etapas .muted{display:block}
 .etapas .etiqueta{margin:0}
 @media (max-width:700px){.red li{grid-template-columns:1fr 44px 64px}.red .eje{grid-column:1/-1;grid-row:2}}
+.tarjeta.elegida{border:2px solid var(--accent);padding:12.5px 14.5px}
+.tarjeta b.cambio{font-size:24px}
+.casos{list-style:none;padding:0;margin:12px 0}
+.casos>li{display:grid;grid-template-columns:1.2fr 1fr 1.6fr auto;gap:8px 20px;align-items:center;background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 8px;font-size:14px}
+.casos.reporte>li{grid-template-columns:1fr 2fr 1fr;align-items:start}
+.casos>li.elegido{border:2px solid var(--accent)}
+.casos>li>div{min-width:0;overflow-wrap:anywhere}
+.casos .muted{display:block}
+.casos strong{font-weight:500}
+.casos .etiqueta{margin:4px 0 0}
+.acciones{display:flex;flex-wrap:wrap;gap:8px}
+.acciones form{margin:0}
+.acciones button{min-height:44px;white-space:nowrap}
+button.quiet[type=submit]{background:transparent;color:var(--text);border-color:var(--muted)}
+.linea{list-style:none;padding:0;margin:0}
+.linea li{border-left:2px solid var(--line);padding:0 0 8px 12px;margin:0}
+.linea li:last-child{padding-bottom:0}
+form.filtros input[type=date]{width:auto;margin:0}
+@media (max-width:900px){.casos>li,.casos.reporte>li{grid-template-columns:1fr}}
+#caso h2{margin-top:0}

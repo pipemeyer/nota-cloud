@@ -3,7 +3,7 @@
 {% block contenido %}
 <h1>Registro de matrícula {{ anio }}</h1>
 <p class="bajada">Antiguos y nuevos, con la fecha de la última consulta. Primero van las familias que nadie ha contactado y los contactos más antiguos.</p>
-{% if etapas.actual or etapas.plazo %}<p>{% if etapas.actual %}Etapa actual: <strong>{{ etapas.actual.nombre }}</strong>{% endif %}{% with p=etapas.plazo %}{% if p %}{% if etapas.actual %} · {% endif %}{{ p.que_pasa }}: {{ p.etapa.nombre }}, {{ p.fecha|date:"j b" }} <span class="etiqueta por_vencer">{% include "matricula/_dias.html" with n=p.dias %}</span>{% endif %}{% endwith %}</p>{% endif %}
+{% include "matricula/_etapa_linea.html" %}
 
 <form class="filtros" method="get">
   {% include "matricula/_alcance.html" %}
@@ -35,5 +35,5 @@
   {% empty %}<tr><td colspan="7">No hay estudiantes que coincidan con el filtro.</td></tr>{% endfor %}
   </tbody>
 </table></div>
-{% if registros.has_other_pages %}<p>{% if registros.has_previous %}<a href="?{{ filtros }}&pagina={{ registros.previous_page_number }}">Anterior</a> · {% endif %}Página {{ registros.number }} de {{ registros.paginator.num_pages }}{% if registros.has_next %} · <a href="?{{ filtros }}&pagina={{ registros.next_page_number }}">Siguiente</a>{% endif %}</p>{% endif %}
+{% include "matricula/_paginas.html" with pagina=registros %}
 {% endblock %}

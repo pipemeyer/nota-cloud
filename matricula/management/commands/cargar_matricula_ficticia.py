@@ -123,16 +123,16 @@ class Command(BaseCommand):
         colegios = [
             Colegio.objects.create(nombre=f"Colegio Ficticio {x}", rbd=90001 + i) for i, x in enumerate(COLEGIOS)
         ]
-        # Autora de las gestiones de ejemplo; no puede ingresar.
-        self.autor, _ = get_user_model().objects.get_or_create(
-            username="demo.historial", defaults={"password": "!", "is_active": False},
-        )
         Etapa.objects.bulk_create(
             Etapa(anio=ANIO, nombre=nombre, paso=paso, desde=desde, hasta=hasta, que_hacer=que_hacer, oficial=oficial)
             for nombre, paso, desde, hasta, oficial, que_hacer in ETAPAS
         )
         self.registros, self.gestiones = [], []
         for n, colegio in enumerate(colegios):
+            # Quien anotó las gestiones de ejemplo de este colegio; no puede ingresar.
+            self.autor, _ = get_user_model().objects.get_or_create(
+                username=f"admision.{COLEGIOS[n].lower()}", defaults={"password": "!", "is_active": False},
+            )
             self.por_curso = self.azar.randint(18, 34)  # para que los colegios no se vean iguales
             self.tendencia = self.azar.uniform(-1.2, 2.2)  # estudiantes por curso que gana (o pierde) cada año
             for anio in range(ANIO - 4, ANIO):
@@ -167,9 +167,23 @@ class Command(BaseCommand):
             registro.fecha_matricula = self.hoy - timedelta(days=dias)
         self.registros.append(registro)
         if dias is not None:
+            if curso.anio == ANIO:
+                self._contactos_previos(registro, dias)
             self.gestiones.append(Gestion(
                 registro=registro, usuario=self.autor, fecha=self.hoy - timedelta(days=dias),
                 medio=self.azar.choice(Gestion.Medio.values), nota=NOTAS[estado], estado=estado,
+            ))
+
+    def _contactos_previos(self, registro, dias):
+        """Entre cero y dos gestiones antes de la última, para que el historial cuente algo."""
+        for i in range(self.azar.randint(0, 2), 0, -1):
+            contesto = self.azar.random() < 0.6
+            self.gestiones.append(Gestion(
+                registro=registro, usuario=self.autor, fecha=self.hoy - timedelta(days=dias + i * 2),
+                medio=self.azar.choice(Gestion.Medio.values) if contesto else Gestion.Medio.TELEFONO,
+                nota=NOTAS[E.CONTACTADO] if contesto else "No contestó el teléfono.",
+                estado=E.CONTACTADO if contesto else E.POR_CONTACTAR,
+                detalle="" if contesto else Gestion.SIN_RESPUESTA,
             ))
 
     def _salida(self, curso, tipo, via, estado, dias):

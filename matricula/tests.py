@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from io import BytesIO, StringIO
 from unittest.mock import patch
 
@@ -11,8 +11,11 @@ from django.urls import reverse
 from django.utils import timezone
 from openpyxl import Workbook, load_workbook
 
+from avisos.models import Aviso
+
 from . import nomina
-from .models import Carga, Colegio, Curso, Descarga, Etapa, Gestion, Registro
+from .avisos import avisar_reporte_semanal
+from .models import Carga, Colegio, Curso, Descarga, Etapa, Gestion, Registro, proximo_dia_habil
 from .permisos import asegurar_roles
 
 T, V, E = Registro.Tipo, Registro.Via, Registro.Estado
@@ -187,7 +190,7 @@ class AccesoTests(Base):
 
     def test_sin_permiso_no_entra(self):
         self.client.force_login(get_user_model().objects.create_user("otra", password="x"))
-        for ruta in ("resumen", "registros", "tablas"):
+        for ruta in ("resumen", "registros", "tablas", "trabajo", "reporte"):
             self.assertEqual(self.client.get(reverse(f"matricula:{ruta}")).status_code, 403)
         self.assertEqual(self.client.post(reverse("matricula:descargar")).status_code, 403)
         self.assertNotContains(self.client.get(reverse("inicio"), follow=True), "Registro y seguimiento")
@@ -195,7 +198,7 @@ class AccesoTests(Base):
     def test_inicio_lleva_a_matricula(self):
         self.client.force_login(self.encargado)
         respuesta = self.client.get(reverse("inicio"), follow=True)
-        self.assertRedirects(respuesta, reverse("matricula:resumen"))
+        self.assertRedirects(respuesta, reverse("matricula:trabajo"))
         self.assertNotContains(respuesta, "Privacidad de datos")
 
 
@@ -384,6 +387,121 @@ class GraficosTests(Base):
         self.client.force_login(self.encargado)
         salidas = self.client.get(reverse("matricula:resumen")).context["salidas"]
         self.assertEqual(salidas[1]["cambio"], {"texto": "▲ +1", "clase": "negativo"})
+
+
+class TrabajoTests(Base):
+    def setUp(self):
+        self.url = reverse("matricula:trabajo")
+        self.hoy = timezone.localdate()
+        self.client.force_login(self.encargado)
+
+    def ver(self, **filtros):
+        return self.client.get(self.url, filtros)
+
+    def nombres(self, respuesta):
+        return [r.estudiante for r, _, _ in respuesta.context["casos"]]
+
+    def test_colas_del_dia(self):
+        ayer = self.hoy - timedelta(days=1)
+        self.anotar(self.antiguo, E.CONTACTADO, self.encargado, fecha=ayer, compromiso=ayer)
+        self.anotar(self.sae, E.CONTACTADO, self.encargado)
+        futuro = self.registro("Futuro Cinco", T.NUEVO, V.WEB)
+        self.anotar(futuro, E.VISITA, self.encargado, compromiso=self.hoy + timedelta(days=3))
+        respuesta = self.ver()
+        self.assertEqual(self.nombres(respuesta), ["Antiguo Uno", "Asignado Dos", "Interesado Tres"])
+        self.assertEqual([n for _, _, n in respuesta.context["colas"]], [1, 1, 1])
+        self.assertEqual((respuesta.context["proximas"], respuesta.context["hechas_hoy"]), (1, 2))
+        self.assertEqual(self.nombres(self.ver(cola="hoy")), ["Asignado Dos"])
+        self.assertEqual(self.nombres(self.ver(cola="sin_contactar")), ["Interesado Tres"])
+
+    def test_cada_uno_parte_por_lo_suyo(self):
+        self.anotar(self.sae, E.CASO_BORDE, self.encargado, nota="Detalle delicado")
+        self.assertNotIn("Asignado Dos", self.nombres(self.ver()))
+        self.client.force_login(self.direccion)
+        self.assertEqual(self.nombres(self.ver()), ["Asignado Dos"])
+        self.client.force_login(self.central)
+        respuesta = self.ver()
+        self.assertEqual(len(self.nombres(respuesta)), 4)
+        self.assertNotContains(respuesta, "Detalle delicado")
+
+    def test_anotar_sin_salir_de_la_lista(self):
+        self.assertContains(self.ver(caso=self.sae.pk), "Anotar gestión: Asignado Dos")
+        datos = {
+            "fecha": self.hoy, "medio": "telefono", "nota": "Vendrá", "estado": "contactado",
+            "proxima_accion": "Recibirla", "compromiso": self.hoy + timedelta(days=2), "responsable": "admision",
+        }
+        url = f"{self.url}?caso={self.sae.pk}&de=admision"
+        self.assertContains(self.client.post(url, {**datos, "nota": ""}), "Anotar gestión: Asignado Dos")
+        self.assertRedirects(self.client.post(url, datos), f"{self.url}?anio=2027&colegio=&de=admision&cola=")
+        self.assertEqual(self.sae.gestiones.get().nota, "Vendrá")
+
+    def test_no_contesto_con_un_clic(self):
+        self.anotar(self.antiguo, E.INDECISION, self.encargado)
+        self.client.post(f"{self.url}?caso={self.antiguo.pk}", {"sin_respuesta": "1"})
+        self.antiguo.refresh_from_db()
+        # Sigue igual y con admisión: que no conteste no es una segunda indecisión.
+        self.assertEqual((self.antiguo.estado, self.antiguo.responsable), ("indecision", "admision"))
+        self.assertGreater(self.antiguo.compromiso, self.hoy)
+        self.assertEqual(self.antiguo.gestiones.first().detalle, "Sin respuesta")
+
+    def test_no_contesto_no_reabre_un_caso_cerrado(self):
+        self.anotar(self.antiguo, E.RENOVADO)
+        self.client.post(f"{self.url}?caso={self.antiguo.pk}", {"sin_respuesta": "1"})
+        self.assertEqual(self.antiguo.gestiones.count(), 1)
+
+    def test_no_se_anota_en_otro_colegio(self):
+        respuesta = self.client.post(f"{self.url}?caso={self.ajeno.pk}", {"sin_respuesta": "1"})
+        self.assertEqual((respuesta.status_code, self.ajeno.gestiones.count()), (404, 0))
+
+    def test_proximo_dia_habil_salta_el_fin_de_semana(self):
+        self.assertEqual(proximo_dia_habil(date(2027, 1, 8)), date(2027, 1, 11))
+        self.assertEqual(proximo_dia_habil(date(2027, 1, 11)), date(2027, 1, 12))
+
+
+class ReporteTests(Base):
+    def setUp(self):
+        self.url = reverse("matricula:reporte")
+        self.hoy = timezone.localdate()
+        antes = self.hoy - timedelta(days=20)
+        self.anotar(self.antiguo, E.CONTACTADO, self.encargado, nota="Primera", fecha=antes)
+        self.anotar(self.antiguo, E.RENOVADO, self.encargado, nota="Firmó")
+        self.anotar(self.sae, E.CASO_BORDE, self.encargado, nota="Detalle delicado")
+
+    def test_reune_lo_hecho_con_cada_uno_en_el_periodo(self):
+        self.client.force_login(self.central)
+        respuesta = self.client.get(self.url)
+        self.assertEqual([(r.estudiante, len(g)) for r, g in respuesta.context["casos"]], [("Antiguo Uno", 1), ("Asignado Dos", 1)])
+        self.assertEqual((respuesta.context["total"], respuesta.context["logradas"]), (2, 1))
+        self.assertNotContains(respuesta, "Detalle delicado")
+        self.assertNotContains(respuesta, "Primera")
+        desde = (self.hoy - timedelta(days=30)).isoformat()
+        self.assertContains(self.client.get(self.url, {"desde": desde}), "Primera")
+        self.assertEqual(self.client.get(self.url, {"desde": "ayer"}).status_code, 200)
+
+    def test_muestra_a_quien_no_se_ha_atendido(self):
+        self.client.force_login(self.encargado)
+        respuesta = self.client.get(self.url, {"mostrar": "sin"})
+        self.assertEqual([r.estudiante for r, _ in respuesta.context["casos"]], ["Interesado Tres"])
+
+    def test_excel_por_estudiante_y_por_gestion(self):
+        self.client.force_login(self.encargado)
+        respuesta = self.client.post(reverse("matricula:reporte_descargar"))
+        libro = load_workbook(BytesIO(respuesta.content))
+        self.assertEqual(libro.sheetnames, ["Por estudiante", "Gestiones"])
+        self.assertEqual([f[2].value for f in libro["Por estudiante"].iter_rows(min_row=2)], ["Antiguo Uno", "Asignado Dos"])
+        self.assertEqual([f[10].value for f in libro["Gestiones"].iter_rows(min_row=2)], ["Firmó", "Antecedente restringido"])
+        self.assertEqual(Descarga.objects.get().personas, 2)
+
+    def test_aviso_semanal_a_nivel_central(self):
+        lunes = self.hoy - timedelta(days=self.hoy.weekday() + 7)
+        self.anotar(self.interesado, E.CONTACTADO, self.encargado, fecha=lunes)
+        for _ in range(2):  # repetirlo no duplica
+            avisar_reporte_semanal(None)
+        aviso = Aviso.objects.get()
+        self.assertEqual(aviso.usuario, self.central)
+        self.assertNotIn("Interesado", aviso.titulo + aviso.texto)
+        self.client.force_login(self.central)
+        self.assertContains(self.client.get(aviso.destino), "Interesado Tres")
 
 
 class PlanillaTests(Base):

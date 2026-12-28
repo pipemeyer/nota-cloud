@@ -9,6 +9,8 @@ abierto, un responsable, una próxima acción y su fecha. Reglas del proceso:
 - Un cierre sin matrícula lo valida Dirección, con destino y causa.
 """
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
@@ -17,6 +19,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import permisos
+
+
+def proximo_dia_habil(fecha):
+    """El próximo día de lunes a viernes. No considera feriados."""
+    fecha += timedelta(days=1)
+    while fecha.weekday() > 4:
+        fecha += timedelta(days=1)
+    return fecha
 
 
 class Colegio(models.Model):
@@ -358,6 +368,14 @@ class Registro(models.Model):
         return cls._q_abierto(compromiso__lt=timezone.localdate())
 
     @classmethod
+    def q_para_hoy(cls):
+        return cls._q_abierto(compromiso=timezone.localdate())
+
+    @classmethod
+    def q_sin_contactar(cls):
+        return cls._q_abierto(gestiones=None)
+
+    @classmethod
     def q_salida(cls):
         """Eran estudiantes del colegio y se fueron: no renovaron o se retiraron en el año."""
         return Q(estado__in=[cls.Estado.NO_CONTINUA, cls.Estado.RETIRADO])
@@ -398,9 +416,12 @@ class Registro(models.Model):
     @transaction.atomic
     def anotar(
         self, *, usuario, fecha, medio, nota, estado, responsable="", proxima_accion="", compromiso=None,
-        respaldo="", destino="", causa="",
+        respaldo="", destino="", causa="", respondio=True,
     ):
-        """Registra un contacto con la familia y deja el registro en el estado resultante."""
+        """Registra un contacto con la familia y deja el registro en el estado resultante.
+
+        Si la familia no respondió, el caso no cambia de manos: no hubo una segunda indecisión.
+        """
         # Se valida contra lo guardado, por si otra persona anotó mientras tanto.
         Registro.objects.select_for_update().get(pk=self.pk)
         self.refresh_from_db()
@@ -425,7 +446,7 @@ class Registro(models.Model):
             if compromiso < fecha:
                 raise ValidationError("La próxima acción no puede ser anterior al contacto.")
 
-        if not usuario.has_perm(permisos.RESOLVER) and self._pasa_a_direccion(estado):
+        if respondio and not usuario.has_perm(permisos.RESOLVER) and self._pasa_a_direccion(estado):
             responsable = self.Responsable.DIRECCION
         self.responsable = responsable or self.responsable
         self.estado = estado
@@ -440,7 +461,7 @@ class Registro(models.Model):
         self.actualizado_por = usuario
         self.save()
         # El caso puede cambiar después: el folio o el motivo de este momento quedan en el historial.
-        detalle = ""
+        detalle = "" if respondio else Gestion.SIN_RESPUESTA
         if logrado:
             detalle = f"Respaldo: {self.respaldo}"
         elif con_motivo:
@@ -448,6 +469,15 @@ class Registro(models.Model):
         return Gestion.objects.create(
             registro=self, usuario=usuario, fecha=fecha, medio=medio, nota=nota.strip(), estado=estado,
             detalle=detalle,
+        )
+
+    def anotar_sin_respuesta(self, usuario):
+        """El registro de un clic: se llamó, nadie contestó y se vuelve a llamar el próximo día hábil."""
+        hoy = timezone.localdate()
+        return self.anotar(
+            usuario=usuario, fecha=hoy, medio=Gestion.Medio.TELEFONO, nota="No contestó el teléfono.",
+            estado=self.estado, responsable=self.responsable, proxima_accion="Volver a llamar",
+            compromiso=proximo_dia_habil(hoy), respondio=False,
         )
 
     def _pasa_a_direccion(self, nuevo):
@@ -465,6 +495,8 @@ class Gestion(models.Model):
         ENTREVISTA = "entrevista", "Entrevista"
         CORREO = "correo", "Correo"
         VISITA = "visita", "Visita al colegio"
+
+    SIN_RESPUESTA = "Sin respuesta"
 
     registro = models.ForeignKey(Registro, on_delete=models.PROTECT, related_name="gestiones")
     fecha = models.DateField()

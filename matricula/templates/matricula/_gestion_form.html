@@ -1,0 +1,25 @@
+<form method="post" id="gestion">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="errores">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="campos">{% for campo in form %}
+    <div data-campo="{{ campo.name }}"{% if campo.name == "nota" %} class="ancho"{% endif %}>{{ campo.label_tag }}{{ campo }}{% if campo.help_text %}<small id="{{ campo.auto_id }}_helptext" class="muted">{{ campo.help_text }}</small>{% endif %}<div class="errores">{{ campo.errors }}</div></div>
+  {% endfor %}</div>
+  <button type="submit">Guardar gestión</button>{% if cancelar %} <a href="{{ cancelar }}">Cancelar</a>{% endif %}
+</form>
+{{ campos_por_estado|json_script:"campos-por-estado" }}
+<script>
+// Muestra solo los campos que pide cada resultado. El servidor valida igual.
+(function(){
+var estados = JSON.parse(document.getElementById("campos-por-estado").textContent);
+var estado = document.getElementById("id_estado");
+var mostrar = function(campo, si){ document.querySelector('[data-campo="'+campo+'"]').hidden = !si; };
+var ajustar = function(){
+  var es = function(grupo){ return estados[grupo].indexOf(estado.value) >= 0; };
+  var enGestion = !es("cerrados") && !es("con_motivo");
+  mostrar("destino", es("con_motivo")); mostrar("causa", es("con_motivo"));
+  mostrar("respaldo", es("logrados"));
+  mostrar("proxima_accion", enGestion); mostrar("compromiso", enGestion); mostrar("responsable", enGestion);
+};
+estado.addEventListener("change", ajustar);
+ajustar();
+})();
+</script>
