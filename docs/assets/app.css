@@ -30,7 +30,12 @@ label{display:block;font-size:13px;color:var(--muted)}
 .side nav a:hover{background:var(--bg)}
 .side nav a.active{background:var(--bg);color:var(--accent);font-weight:500}
 .pie{margin-top:auto;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-#contenido{flex:1;padding:28px 32px;max-width:900px;min-width:0}
+#contenido{flex:1;padding:28px 32px;max-width:1600px;min-width:0}
+/* El ancho es para tablas y tarjetas; el texto corrido se corta antes para que se lea bien. */
+#contenido p,#contenido li{max-width:90ch}
+.pendientes ul,h2.sec+ul{columns:2 460px;column-gap:32px}
+.pendientes li,h2.sec+ul li{break-inside:avoid;margin:0 0 6px}
+#contenido .flujo li,#contenido .graficos li,#contenido .etapas li,#contenido .notas li{max-width:none}
 .banner{background:var(--card);border:0.5px dashed var(--warn);border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .card{display:block;background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:var(--text)}
@@ -65,7 +70,7 @@ thead tr:last-child th{border-bottom:0.5px solid var(--line)}
 .panel h3{font-size:15px;font-weight:600;margin:20px 0 0}
 .filtros{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
 .filtros select{display:block;font:inherit;min-height:44px;padding:8px 10px;margin-top:3px;border:1px solid var(--muted);border-radius:8px;background:var(--card);color:var(--text);max-width:100%}
-.datos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:8px}
+.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px}
 .dato{background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:12px 14px}
 .dato h4{font-size:13px;font-weight:500;color:var(--muted);margin:0}
 .dato p{margin:2px 0 0}
@@ -102,6 +107,8 @@ thead tr:last-child th{border-bottom:0.5px solid var(--line)}
 .graficos [data-dato]:hover::after{content:attr(data-dato);position:absolute;z-index:1;bottom:100%;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
 .barras [data-dato]:hover::after{bottom:auto;top:2px;left:auto;right:0;transform:none}
 .captacion th,.captacion td{padding-left:8px;padding-right:8px}
+#cap-resumen{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+@media (min-width:1100px){#cap-filas td:nth-child(3){white-space:nowrap}}
 .captacion button{min-height:44px;padding:7px 10px;font-size:14px;white-space:nowrap;justify-self:start}
 @media (max-width:700px){.captacion tbody th,.captacion td{padding-left:0;padding-right:0}}
 dialog.panel{color-scheme:light dark;background:var(--bg);color:var(--text);width:min(620px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;margin:auto}
