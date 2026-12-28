@@ -271,6 +271,14 @@ var MODULOS = [
 var PANEL_MATRICULA = {
   inicial:"2026",
   anios:{
+    "2023":{cerrado:true, renovacionCerrada:true, vigente:819, capacidad:990, cupos:930, proyeccion:805, becados:52, montoBecas:27300000, arancel:700000,
+      cursosInformados:22, morosidad:3900000, saeAsignados:70, saeMatriculados:58, otrasVias:13, porRenovar:800, renovados:772,
+      docsGenerados:843, docsFirmados:843,
+      retiros:[["3° básico A",4],["6° básico A",5],["7° básico B",3],["I medio A",7],["II medio A",5]]},
+    "2024":{cerrado:true, renovacionCerrada:true, vigente:826, capacidad:990, cupos:935, proyeccion:812, becados:55, montoBecas:29906250, arancel:725000,
+      cursosInformados:22, morosidad:4800000, saeAsignados:67, saeMatriculados:55, otrasVias:13, porRenovar:805, renovados:780,
+      docsGenerados:848, docsFirmados:848,
+      retiros:[["1° básico B",4],["4° básico A",3],["8° básico A",4],["I medio B",6],["III medio B",5]]},
     "2025":{cerrado:true, renovacionCerrada:true, vigente:838, capacidad:990, cupos:940, proyeccion:821, becados:58, montoBecas:32625000, arancel:750000,
       cursosInformados:22, morosidad:6200000, saeAsignados:66, saeMatriculados:55, otrasVias:14, porRenovar:812, renovados:790,
       docsGenerados:859, docsFirmados:859,

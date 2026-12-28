@@ -199,20 +199,107 @@ function activarMatricula(m){
 
 function botonColegio(i){ return '<button type="button" class="enlace" data-colegio="'+i+'">'+esc(RED[i].nombre)+'</button>'; }
 
+// Matriculados por año, del más antiguo al que está en curso.
+function matriculaPorAnio(colegios){
+  var t = cifrasColegios(colegios), anio = Number(ESTADO_MATRICULA.anio);
+  return Object.keys(RED[0].historia).map(function(a){
+    return {anio:a, valor:colegios.reduce(function(n, c){ return n + c.historia[a]; }, 0)};
+  }).concat([{anio:String(anio - 1), valor:t.previo}, {anio:String(anio), valor:t.matriculados, enCurso:true}]);
+}
+
+function signo(n, maloSiSube){ return n ? ((maloSiSube ? n > 0 : n < 0) ? " malo" : " bueno") : ""; }
+
+// Cambio con flecha y signo: verde si es favorable, rojo si no. maloSiSube: por ejemplo, las salidas. neutro: sin color.
+function cambio(n, maloSiSube, texto, neutro){
+  if(!n) return '<span class="cambio">Sin cambio</span>';
+  return '<span class="cambio'+(neutro ? '' : signo(n, maloSiSube))+'">'+(n > 0 ? "▲ " : "▼ ")+(texto || conSigno(n))+'</span>';
+}
+
+function puntos(n){ return conSigno(Math.round(n * 10) / 10).replace(".", ",")+" pts"; }
+
+function grafico(id, titulo, nota, contenido, ancho){
+  return '<div'+(ancho ? ' class="ancho"' : '')+'><h3 id="'+id+'">'+esc(titulo)+'</h3>'+(nota ? '<p class="muted">'+esc(nota)+'</p>' : '')+contenido+'</div>';
+}
+
+// Columnas por año con el cambio frente al anterior. datos: [{anio, valor, texto, delta, enCurso}].
+function columnasAnio(id, datos, opciones){
+  var o = opciones || {}, mayor = Math.max.apply(null, datos.map(function(d){ return d.valor; }));
+  var conCurso = datos.some(function(d){ return d.enCurso; });
+  return '<ul class="columnas" aria-labelledby="'+id+'">'+datos.map(function(d, i){
+    var n = i ? d.valor - datos[i - 1].valor : 0;
+    return '<li'+(d.anio === o.elegido ? ' class="elegido"' : '')+'><strong>'+(d.texto || miles(d.valor))+'</strong>'+
+      (i ? cambio(n, o.maloSiSube, o.formato && o.formato(n), o.neutro) : '<span class="cambio">&nbsp;</span>')+
+      '<span class="tramo barra-anio" style="height:'+(mayor ? d.valor / mayor * 130 : 0)+'px"></span><span class="anio">'+d.anio+(conCurso ? '<span>'+(d.enCurso ? "en curso" : "&nbsp;")+'</span>' : '')+'</span></li>';
+  }).join("")+'</ul>';
+}
+
+// Barras a los dos lados del cero. filas: [nombre en HTML seguro, diferencia].
+function barrasDiferencia(id, filas, maloSiSube){
+  var mayor = Math.max.apply(null, filas.map(function(f){ return Math.abs(f[1]); })) || 1;
+  return '<ul class="diferencias" aria-labelledby="'+id+'">'+filas.map(function(f){
+    return '<li><span>'+f[0]+'</span><span class="eje"><span class="'+(f[1] < 0 ? "resta" : "suma")+signo(f[1], maloSiSube)+'" style="width:'+(Math.abs(f[1]) / mayor * 50)+'%"></span></span>'+cambio(f[1], maloSiSube)+'</li>';
+  }).join("")+'</ul>';
+}
+
+function linea(valores, clase){
+  var menor = Math.min.apply(null, valores), mayor = Math.max.apply(null, valores), rango = mayor - menor || 1;
+  var puntosLinea = valores.map(function(v, i){ return [6 + i * 188 / (valores.length - 1), 44 - (v - menor) / rango * 36]; });
+  var fin = puntosLinea[puntosLinea.length - 1];
+  return '<svg class="linea'+clase+'" viewBox="0 0 200 52" aria-hidden="true"><polyline points="'+puntosLinea.map(function(q){ return q.map(function(x){ return x.toFixed(1); }).join(","); }).join(" ")+'"/><circle cx="'+fin[0]+'" cy="'+fin[1].toFixed(1)+'" r="4"/></svg>';
+}
+
+function evolucionColegios(){
+  return '<ul class="evolucion" aria-labelledby="red-evolucion">'+RED.map(function(c, i){
+    var datos = matriculaPorAnio([c]), valores = datos.map(function(d){ return d.valor; }), n = valores.length;
+    var dif = valores[n - 1] - valores[n - 2];
+    return '<li><span class="fila">'+botonColegio(i)+cambio(dif)+'</span>'+linea(valores, signo(dif))+
+      '<span class="fila muted"><span>'+datos[0].anio+': '+miles(valores[0])+'</span><span>'+datos[n - 1].anio+': <strong>'+miles(valores[n - 1])+'</strong></span></span></li>';
+  }).join("")+'</ul>';
+}
+
+// Avance de cada colegio; los que van bajo el promedio de la red se marcan como atrasados.
+function avanceColegios(){
+  var red = cifrasColegios(RED), promedio = red.matriculados / red.potencial * 100;
+  var filas = RED.map(function(c, i){
+    var t = cifrasColegios([c]);
+    return {i:i, avance:t.matriculados / t.potencial * 100};
+  }).sort(function(a, b){ return a.avance - b.avance; });
+  return '<ul class="barras" aria-labelledby="red-avance">'+filas.map(function(f){
+    var atraso = f.avance - promedio < -0.05;
+    return '<li><span>'+botonColegio(f.i)+(atraso ? ' '+cambio(f.avance - promedio, false, puntos(f.avance - promedio)) : '')+'</span><span class="pista"><span class="barra'+(atraso ? ' malo' : '')+'" style="width:'+(f.avance * .85)+'%"></span><strong>'+porcentaje(f.avance, 100)+'</strong></span></li>';
+  }).join("")+'</ul>';
+}
+
+function graficosColegios(){
+  var anio = SALIDAS.inicial, antes = String(anio - 1);
+  var ocupacion = RED.map(function(c, i){ var t = cifrasColegios([c]); return {i:i, n:t.matriculados / t.cupos * 100}; }).sort(function(a, b){ return b.n - a.n; });
+  var salidas = RED.map(function(c, i){
+    var total = function(a){ return c.salidas[a][0] + c.salidas[a][1]; };
+    return [botonColegio(i), total(anio) - total(antes)];
+  }).sort(function(a, b){ return b[1] - a[1]; });
+  return '<div class="graficos">'+
+    grafico("red-evolucion", "Matrícula por colegio, "+Object.keys(RED[0].historia)[0]+" a "+ESTADO_MATRICULA.anio, "La escala es propia de cada colegio. El cambio compara con "+(ESTADO_MATRICULA.anio - 1)+".", evolucionColegios(), true)+
+    grafico("red-avance", "Avance de matrícula", "Marcados, los que van bajo el promedio de la red ("+porcentaje(cifrasColegios(RED).matriculados, cifrasColegios(RED).potencial)+").", avanceColegios())+
+    grafico("red-ocupacion", "Cupos ocupados", "", '<ul class="barras" aria-labelledby="red-ocupacion">'+ocupacion.map(function(f){
+      return '<li><span>'+botonColegio(f.i)+'</span><span class="pista"><span class="barra" style="width:'+(f.n * .85)+'%"></span><strong>'+porcentaje(f.n, 100)+'</strong></span></li>';
+    }).join("")+'</ul>')+
+    grafico("red-salidas", "Salidas "+anio+" frente a "+antes, "Marcados, los colegios con más salidas que el año anterior.", barrasDiferencia("red-salidas", salidas, true))+'</div>';
+}
+
 function tablaColegios(){
   var columnas = ["Matriculados","Antiguos sin renovar","SAE sin formalizar","Avance","% ocupado","Diferencia con "+(ESTADO_MATRICULA.anio - 1),"Salidas "+SALIDAS.inicial];
   var fila = function(nombre, t, actual){
-    var valores = [miles(t.matriculados), t.antiguos, t.sae, porcentaje(t.matriculados, t.potencial), porcentaje(t.matriculados, t.cupos), conSigno(t.matriculados - t.previo), t.salidas];
+    var valores = [miles(t.matriculados), t.antiguos, t.sae, porcentaje(t.matriculados, t.potencial), porcentaje(t.matriculados, t.cupos), cambio(t.matriculados - t.previo), t.salidas];
     return '<tr role="row"'+(actual ? ' class="actual"' : '')+'><th role="rowheader" scope="row">'+nombre+'</th>'+valores.map(function(v, i){
       return '<td role="cell" data-col="'+esc(columnas[i])+'">'+v+'</td>';
     }).join("")+'</tr>';
   };
   return '<section class="panel" aria-labelledby="red-titulo"><h2 id="red-titulo">Comparación de la red, matrícula '+ESTADO_MATRICULA.anio+'</h2>'+
     '<p class="muted">Elige un colegio para ver su detalle.</p>'+
-    '<div class="tabla"><table role="table" class="cifras" id="red-tabla" aria-labelledby="red-titulo"><thead role="rowgroup"><tr role="row">'+
+    graficosColegios()+'<details class="agregar"><summary>Ver los datos en tabla</summary><div class="tabla"><table role="table" class="cifras" id="red-tabla" aria-labelledby="red-titulo"><thead role="rowgroup"><tr role="row">'+
     ["Colegio"].concat(columnas).map(function(c){ return '<th role="columnheader" scope="col">'+esc(c)+'</th>'; }).join("")+'</tr></thead><tbody role="rowgroup">'+
     RED.map(function(c, i){ return fila(botonColegio(i), cifrasColegios([c]), String(i) === colegioElegido); }).join("")+
-    fila("Toda la red", cifrasColegios(RED))+'</tbody></table></div></section>';
+    fila("Toda la red", cifrasColegios(RED))+'</tbody></table></div></details></section>';
 }
 
 function miles(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
@@ -295,6 +382,39 @@ function dato(nombre, valor, nota, extra){
   return '<div class="dato"><h4>'+esc(nombre)+'</h4><p class="valor">'+esc(valor)+'</p><p class="muted">'+esc(nota)+'</p>'+(extra||'')+'</div>';
 }
 
+function nuevosPorVia(){
+  var P = PANEL_MATRICULA.anios, anios = Object.keys(P);
+  var mayor = Math.max.apply(null, anios.map(function(a){ return P[a].saeMatriculados + P[a].otrasVias; }));
+  return '<p class="leyenda muted"><span><i class="barra"></i>SAE</span><span><i class="retiros"></i>Otras vías</span></p><ul class="barras apiladas" aria-labelledby="pan-nuevos">'+anios.map(function(a){
+    var d = P[a];
+    return apilada(a, [["barra", d.saeMatriculados, "SAE"], ["retiros", d.otrasVias, "Otras vías"]], mayor, d.saeMatriculados + d.otrasVias);
+  }).join("")+'</ul>';
+}
+
+function graficosPanel(anio, conMontos){
+  var serie = function(valor, texto, hasta){
+    return Object.keys(PANEL_MATRICULA.anios).filter(function(a){ return !hasta || a <= hasta; }).map(function(a){
+      var d = PANEL_MATRICULA.anios[a], v = valor(d);
+      return {anio:a, valor:v, texto:texto && texto(v), enCurso:a === ESTADO_MATRICULA.anio};
+    });
+  };
+  var enMillones = function(n){ return (Math.abs(n) / 1e6).toFixed(1).replace(".", ","); };
+  var millones = function(n){ return "$"+enMillones(n); };
+  var difMillones = function(n){ return (n > 0 ? "+" : "−")+enMillones(n); };
+  var pct = function(n){ return porcentaje(n, 100); };
+  var retiros = function(d){ return d.retiros.reduce(function(t, r){ return t + r[1]; }, 0); };
+  var uno = function(id, titulo, datos, o){ o.elegido = anio; return grafico(id, titulo, "", columnasAnio(id, datos, o)); };
+  return '<div class="graficos">'+
+    uno("pan-vigente", "Matrícula vigente", serie(function(d){ return d.vigente; }), {})+
+    uno("pan-renovacion", "Renovación de antiguos, en %", serie(function(d){ return d.renovados / d.porRenovar * 100; }, pct, PANEL_MATRICULA.inicial), {formato:function(n){ return puntos(n).replace(" pts", ""); }})+
+    uno("pan-retiros", "Estudiantes retirados", serie(retiros, null, PANEL_MATRICULA.inicial), {maloSiSube:true})+
+    uno("pan-becas", "Estudiantes con beca", serie(function(d){ return d.becados; }), {neutro:true})+
+    (conMontos ?
+      uno("pan-ingresos", "Proyección de ingresos, en millones", serie(function(d){ return d.vigente * d.arancel - d.montoBecas; }, millones), {formato:difMillones})+
+      uno("pan-morosidad", "Morosidad, en millones", serie(function(d){ return d.morosidad; }, millones, PANEL_MATRICULA.inicial), {maloSiSube:true, formato:difMillones}) : '')+
+    grafico("pan-nuevos", "De dónde vienen los nuevos", "", nuevosPorVia(), true)+'</div>';
+}
+
 function datosMatricula(anio, conMontos){
   var d = PANEL_MATRICULA.anios[anio], sig = Number(anio) + 1;
   var bruto = d.vigente * d.arancel;
@@ -302,7 +422,7 @@ function datosMatricula(anio, conMontos){
   var porCurso = retirados ? '<details><summary>Ver por curso</summary><ul>'+d.retiros.map(function(r){
     return '<li>'+esc(r[0])+': '+r[1]+'</li>';
   }).join("")+'</ul></details>' : '';
-  return '<h3>Admisión</h3><p class="muted">Ingreso y cupos de estudiantes nuevos. A cargo del encargado de admisión.</p><div class="datos">'+
+  return graficosPanel(anio, conMontos)+'<h3>Admisión</h3><p class="muted">Ingreso y cupos de estudiantes nuevos. A cargo del encargado de admisión.</p><div class="datos">'+
     dato("Cupos informados / matriculados", miles(d.cupos)+" / "+miles(d.vigente), porcentaje(d.vigente, d.cupos)+" de ocupación, con nuevos y antiguos")+
     dato("Nuevos por SAE", d.saeMatriculados+" de "+d.saeAsignados, "Matriculados, del total asignado")+
     dato("Nuevos por otras vías", d.otrasVias, "Con origen y respaldo")+
@@ -385,33 +505,36 @@ function nivelesMatricula(){
 }
 
 // Tarjeta que lleva a la vista con el detalle. filtro: con qué filtro se abre el registro.
-function tarjeta(vista, nombre, valor, nota, filtro){
-  return '<a class="dato" href="#'+vista+'"'+(filtro ? ' data-filtro="'+filtro+'"' : '')+'><h3>'+esc(nombre)+'</h3><p class="valor">'+esc(valor)+'</p><p class="muted">'+esc(nota)+'</p></a>';
+function tarjeta(vista, nombre, valor, nota, filtro, extra){
+  return '<a class="dato" href="#'+vista+'"'+(filtro ? ' data-filtro="'+filtro+'"' : '')+'><h3>'+esc(nombre)+'</h3><p class="valor">'+esc(valor)+'</p><p class="muted">'+esc(nota)+'</p>'+(extra ? '<p>'+extra+'</p>' : '')+'</a>';
 }
 
 function casosDelDirector(){ return CAPTACION.registros.filter(function(r){ return enColegio(r) && derivado(r); }).length; }
 
 function resumenMatricula(){
   var anio = ESTADO_MATRICULA.anio, enRed = colegioElegido === "", t = cifrasColegios(colegiosVisibles());
-  var dif = t.matriculados - t.previo, mayor = Math.max(t.previo, t.matriculados);
+  var dif = t.matriculados - t.previo, difSalidas = t.salidas - totalSalidas(String(SALIDAS.inicial - 1));
+  var red = cifrasColegios(RED), atraso = (t.matriculados / t.potencial - red.matriculados / red.potencial) * 100;
+  var diferencias = enRed ? RED.map(function(c, i){ var x = cifrasColegios([c]); return [botonColegio(i), x.matriculados - x.previo]; }) :
+    nivelesMatricula().map(function(n){ return [esc(n.nivel), n.matriculados - n.previo]; });
   var porPendientes = function(a, b){ return b.pendientes - a.pendientes; };
-  var prioridades = nivelesMatricula().sort(porPendientes).slice(0, enRed ? 6 : 4);
+  var prioridades = nivelesMatricula().sort(porPendientes).slice(0, enRed ? 10 : 5);
   var colegios = RED.map(function(c, i){ return {i:i, pendientes:cifrasColegios([c]).pendientes}; }).sort(porPendientes);
   return '<section class="panel" aria-labelledby="mon-titulo"><h2 id="mon-titulo">Lo importante de la matrícula '+anio+': '+(enRed ? "toda la red" : esc(RED[colegioElegido].nombre))+'</h2>'+
     '<p class="muted">Elige una tarjeta para ver el detalle.</p><div class="datos">'+
-    tarjeta(enRed ? "colegios" : "cursos", "Avance de matrícula", porcentaje(t.matriculados, t.potencial), miles(t.matriculados)+" matriculados de "+miles(t.potencial)+" potenciales")+
+    tarjeta(enRed ? "colegios" : "cursos", "Avance de matrícula", porcentaje(t.matriculados, t.potencial), miles(t.matriculados)+" matriculados de "+miles(t.potencial)+" potenciales", "", enRed ? "" : cambio(atraso, false, puntos(atraso)+" frente a la red"))+
     tarjeta("registro", "Antiguos sin renovar", miles(t.antiguos), "Continuidad pendiente", "antiguos")+
     tarjeta("registro", "SAE sin formalizar", miles(t.sae), "Asignados que no se matriculan", "sae")+
     tarjeta("registro", "Por resolver del director", casosDelDirector(), "Casos derivados", "director")+
-    tarjeta("cursos", "Cupos ocupados", porcentaje(t.matriculados, t.cupos), miles(t.cupos - t.matriculados)+" vacantes de "+miles(t.cupos)+" cupos")+
-    tarjeta("salidas", "Salidas en "+SALIDAS.inicial, miles(t.salidas), "Causa principal: "+causasOrdenadas(SALIDAS.inicial, "")[0].causa.toLowerCase())+
-    '</div><div class="graficos">'+
-    (enRed ? '<div><h3 id="mon-colegios">Pendientes por colegio</h3><ul class="barras" aria-labelledby="mon-colegios">'+
-      colegios.map(function(c){ return barra(botonColegio(c.i), c.pendientes, colegios[0].pendientes); }).join("")+'</ul></div>' : '')+
-    '<div><h3 id="mon-prioridades">Niveles con más pendientes</h3><ul class="barras" aria-labelledby="mon-prioridades">'+
-    prioridades.map(function(n){ return barra(esc(n.nivel), n.pendientes, prioridades[0].pendientes); }).join("")+'</ul>'+
-    (enRed ? '' : '</div><div>')+'<h3 id="mon-anterior"'+(enRed ? ' class="otro"' : '')+'>Comparación con '+(anio - 1)+'</h3><p><strong>'+conSigno(dif)+'</strong> matrículas</p>'+
-    '<ul class="barras" aria-labelledby="mon-anterior">'+barra(anio - 1, t.previo, mayor)+barra(anio, t.matriculados, mayor)+'</ul></div></div></section>';
+    tarjeta("cursos", "Cupos ocupados", porcentaje(t.matriculados, t.cupos), miles(t.cupos - t.matriculados)+" vacantes de "+miles(t.cupos)+" cupos", "", cambio(dif, false, conSigno(dif)+" matrículas que en "+(anio - 1)))+
+    tarjeta("salidas", "Salidas en "+SALIDAS.inicial, miles(t.salidas), "Causa principal: "+causasOrdenadas(SALIDAS.inicial, "")[0].causa.toLowerCase(), "", cambio(difSalidas, true, conSigno(difSalidas)+" que en "+(SALIDAS.inicial - 1)))+
+    '</div><div class="graficos'+(enRed ? " dos" : "")+'">'+
+    grafico("mon-anios", "Matrícula por año", "", columnasAnio("mon-anios", matriculaPorAnio(colegiosVisibles())))+
+    grafico("mon-diferencia", "Diferencia con "+(anio - 1)+(enRed ? " por colegio" : " por nivel"), "", barrasDiferencia("mon-diferencia", diferencias.sort(function(a, b){ return a[1] - b[1]; })))+
+    (enRed ? grafico("mon-colegios", "Pendientes por colegio", "", '<ul class="barras" aria-labelledby="mon-colegios">'+
+      colegios.map(function(c){ return barra(botonColegio(c.i), c.pendientes, colegios[0].pendientes); }).join("")+'</ul>') : '')+
+    grafico("mon-prioridades", "Niveles con más pendientes", "", '<ul class="barras" aria-labelledby="mon-prioridades">'+
+      prioridades.map(function(n){ return barra(esc(n.nivel), n.pendientes, prioridades[0].pendientes); }).join("")+'</ul>')+'</div></section>';
 }
 
 function conSigno(n){ return (n > 0 ? "+" : n < 0 ? "−" : "")+miles(Math.abs(n)); }
@@ -425,19 +548,44 @@ function estadoMatricula(){
     '<div class="filtros"><label>Nivel<select id="est-nivel"><option value="">Todos los niveles</option>'+CAPTACION.cursos.map(function(n, i){
       return '<option value="'+i+'">'+esc(n)+'</option>';
     }).join("")+'</select></label><button type="button" id="est-bajar">Descargar para Excel</button></div>'+
+    '<div class="graficos dos">'+
+    grafico("est-cupos", "Cómo se llenan los cupos", "", '<p class="leyenda muted"><span><i class="barra"></i>Matriculados</span><span><i class="retiros"></i>Pendientes</span><span><i class="libre"></i>Cupo libre</span></p><ul class="barras apiladas" id="est-barras" aria-labelledby="est-cupos"></ul>')+
+    grafico("est-diferencia", "Diferencia con "+(ESTADO_MATRICULA.anio - 1), "", barrasDiferencia("est-diferencia", nivelesMatricula().map(function(n){ return [esc(n.nivel), n.matriculados - n.previo]; })))+
+    grafico("est-motivos", "Motivos de no matrícula", "Por qué las familias pendientes aún no concretan.", barrasMotivos())+
+    grafico("est-situacion", "Pendientes por situación", "Una reserva cuenta como pendiente hasta confirmar la matrícula.",
+      '<div class="filtros"><label>Ver<select id="est-via"><option value="continuidad">Continuidad</option><option value="sae">Asignación SAE</option></select></label></div><ul class="barras" id="est-situacion-barras" aria-labelledby="est-situacion"></ul>')+'</div>'+
+    '<details class="agregar"><summary>Ver los datos en tabla</summary>'+
     '<div class="tabla"><table role="table" class="cifras" aria-labelledby="est-titulo">'+cabeza(["Nivel o curso"].concat(COLUMNAS_ESTADO))+'<tbody role="rowgroup" id="est-filas"></tbody></table></div>'+
-    '<h3 id="est-motivos">Motivos de no matrícula</h3><p class="muted">Por qué las familias pendientes aún no concretan, según el seguimiento.</p>'+
-    '<div class="tabla"><table role="table" class="cifras" aria-labelledby="est-motivos">'+cabeza(["Motivo","Antiguos sin renovar","SAE sin formalizar"])+'<tbody role="rowgroup">'+
+    '<h3>Motivos de no matrícula</h3><div class="tabla"><table role="table" class="cifras" aria-labelledby="est-motivos">'+cabeza(["Motivo","Antiguos sin renovar","SAE sin formalizar"])+'<tbody role="rowgroup">'+
     motivosActuales().map(function(m){ return filaCifras(m, ["Antiguos sin renovar","SAE sin formalizar"]); }).join("")+
     '</tbody></table></div>'+
-    '<h3 id="est-situacion">Pendientes por situación</h3><p class="muted">Una reserva sigue contando como pendiente hasta confirmar la matrícula.</p>'+
-    '<div class="filtros"><label>Ver<select id="est-via"><option value="continuidad">Continuidad</option><option value="sae">Asignación SAE</option></select></label></div>'+
-    '<div class="tabla"><table role="table" class="cifras" aria-labelledby="est-situacion">'+cabeza(["Nivel"].concat(ESTADO_MATRICULA.situaciones))+'<tbody role="rowgroup" id="est-situaciones"></tbody></table></div>'+
-    '<h3 id="est-diferencia">Diferencia con '+(ESTADO_MATRICULA.anio - 1)+'</h3>'+
+    '<h3>Pendientes por situación</h3><div class="tabla"><table role="table" class="cifras" aria-labelledby="est-situacion">'+cabeza(["Nivel"].concat(ESTADO_MATRICULA.situaciones))+'<tbody role="rowgroup" id="est-situaciones"></tbody></table></div>'+
+    '<h3>Diferencia con '+(ESTADO_MATRICULA.anio - 1)+'</h3>'+
     '<div class="tabla"><table role="table" class="cifras" aria-labelledby="est-diferencia">'+cabeza(["Nivel", ESTADO_MATRICULA.anio - 1, ESTADO_MATRICULA.anio, "Diferencia"])+'<tbody role="rowgroup">'+
-    nivelesMatricula().map(function(n){ return filaCifras([n.nivel, n.previo, n.matriculados, conSigno(n.matriculados - n.previo)], [ESTADO_MATRICULA.anio - 1, ESTADO_MATRICULA.anio, "Diferencia"]); }).join("")+
-    '</tbody></table></div>'+
+    nivelesMatricula().map(function(n){ return filaCifras([n.nivel, n.previo, n.matriculados, cambio(n.matriculados - n.previo)], [ESTADO_MATRICULA.anio - 1, ESTADO_MATRICULA.anio, "Diferencia"]); }).join("")+
+    '</tbody></table></div></details>'+
     '<p id="est-aviso" class="solo-lector" role="status"></p></section>';
+}
+
+function apilada(nombre, partes, total, texto){
+  return '<li><span>'+esc(nombre)+'</span><span class="pista">'+'<span class="pila">'+partes.map(function(p){
+    return p[1] ? '<span class="'+p[0]+'" style="width:'+(p[1] / total * 100)+'%" title="'+esc(p[2]+": "+miles(p[1]))+'"></span>' : '';
+  }).join("")+'</span><strong>'+texto+'</strong></span></li>';
+}
+
+// Cada barra es el total de cupos. Las filas vienen de filasEstado.
+function barrasCupos(filas){
+  return filas.map(function(f){
+    var pendientes = f[3] + f[4];
+    return apilada(f[0], [["barra", f[2], "Matriculados"], ["retiros", pendientes, "Pendientes"], ["libre", f[1] - f[2] - pendientes, "Cupo libre"]], f[1], porcentaje(f[2], f[1]));
+  }).join("");
+}
+
+function barrasMotivos(){
+  var filas = motivosActuales().sort(function(a, b){ return b[1] + b[2] - a[1] - a[2]; }), mayor = filas[0][1] + filas[0][2];
+  return '<p class="leyenda muted"><span><i class="barra"></i>Antiguos sin renovar</span><span><i class="retiros"></i>SAE sin formalizar</span></p><ul class="barras apiladas" aria-labelledby="est-motivos">'+filas.map(function(f){
+    return apilada(f[0], [["barra", f[1], "Antiguos sin renovar"], ["retiros", f[2], "SAE sin formalizar"]], mayor, f[1] + f[2]);
+  }).join("")+'</ul>';
 }
 
 function filaCifras(f, columnas){
@@ -454,11 +602,14 @@ function activarEstado(){
   var conOcupacion = function(filas){ return conTotal(filas).map(function(f){ return f.concat(porcentaje(f[2], f[1])); }); };
   var pintar = function(){
     document.getElementById("est-filas").innerHTML = conOcupacion(filasEstado(nivel.value)).map(function(f){ return filaCifras(f, COLUMNAS_ESTADO); }).join("");
+    document.getElementById("est-barras").innerHTML = barrasCupos(filasEstado(nivel.value));
   };
   var via = document.getElementById("est-via");
   var pintarSituacion = function(){
     var filas = nivelesDe(colegiosVisibles()).map(function(n){ return [n.nivel].concat(n[via.value]); });
     document.getElementById("est-situaciones").innerHTML = conTotal(filas).map(function(f){ return filaCifras(f, ESTADO_MATRICULA.situaciones); }).join("");
+    var totales = sumarListas(filas.map(function(f){ return f.slice(1); })), mayor = Math.max.apply(null, totales) || 1;
+    document.getElementById("est-situacion-barras").innerHTML = ESTADO_MATRICULA.situaciones.map(function(x, i){ return barra(esc(x), totales[i], mayor); }).join("");
   };
   via.addEventListener("change", function(){
     pintarSituacion();
@@ -467,7 +618,7 @@ function activarEstado(){
   pintarSituacion();
   nivel.addEventListener("change", function(){
     pintar();
-    document.getElementById("est-aviso").textContent = "Tabla actualizada: "+nivel.options[nivel.selectedIndex].text+".";
+    document.getElementById("est-aviso").textContent = "Cifras actualizadas: "+nivel.options[nivel.selectedIndex].text+".";
   });
   // La planilla siempre lleva todos los cursos, sin importar el nivel elegido.
   document.getElementById("est-bajar").addEventListener("click", function(){
@@ -788,7 +939,8 @@ function graficosSalidas(){
     var tramo = function(clase, n, texto){
       return '<span class="tramo '+clase+'" style="height:'+(n / mayor * 150)+'px" data-dato="'+n+' '+texto+'"></span>';
     };
-    return '<li><strong>'+totalSalidas(a)+'</strong>'+tramo("retiros", d.retiros, "se retiraron en "+a)+
+    var antes = anios[anios.indexOf(a) - 1], n = antes ? totalSalidas(a) - totalSalidas(antes) : 0;
+    return '<li><strong>'+totalSalidas(a)+'</strong>'+(antes ? cambio(n, true) : '<span class="cambio">&nbsp;</span>')+tramo("retiros", d.retiros, "se retiraron en "+a)+
       tramo("no-renovaron", d.noRenovaron, "no renovaron para "+a)+'<span class="anio">'+a+'</span></li>';
   }).join("");
   var fila = function(nombre, valores){
@@ -806,7 +958,10 @@ function graficosSalidas(){
     '<label>Se fueron a<select id="sal-destino"><option value="">Todos los destinos</option>'+SALIDAS.destinos.map(function(d, i){
       return '<option value="'+i+'">'+esc(d)+'</option>';
     }).join("")+'</select></label></div>'+
-    '<ul class="barras" id="sal-barras" aria-labelledby="sal-causas"></ul></div></div>'+
+    '<ul class="barras" id="sal-barras" aria-labelledby="sal-causas"></ul></div>'+
+    grafico("sal-cambio", "Qué causas suben y cuáles bajan", SALIDAS.inicial+" frente a "+(SALIDAS.inicial - 1)+". Marcadas, las causas que aumentan.", barrasDiferencia("sal-cambio", SALIDAS.causas.map(function(c, i){
+      return [esc(c), salidasPorCausa(SALIDAS.inicial, i, "") - salidasPorCausa(String(SALIDAS.inicial - 1), i, "")];
+    }).sort(function(a, b){ return b[1] - a[1]; }), true))+'</div>'+
     '<details class="agregar"><summary>Ver los datos en tabla</summary><div class="tabla"><table role="table" aria-labelledby="sal-titulo"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Salidas</th>'+
     anios.map(function(a){ return '<th role="columnheader" scope="col">'+a+'</th>'; }).join("")+'</tr></thead><tbody role="rowgroup">'+
     fila("Total", anios.map(totalSalidas))+
