@@ -52,12 +52,15 @@ function listaFlujo(pasos){
 }
 
 function vistaModulo(m){
-  var lista = function(arr){ return '<ul>'+arr.map(function(x){return '<li>'+conTema(x)+'</li>';}).join("")+'</ul>'; };
-  var html = '<span class="badge '+m.clase+'">'+esc(m.estado)+'</span>'+
+  var cabeza = '<span class="badge '+m.clase+'">'+esc(m.estado)+'</span>'+
     '<h1>'+esc(m.nombre)+'</h1>'+
-    '<p class="muted">'+esc(m.resumen)+'</p>'+
-    (m.panel === "matricula" ? panelMatricula()+estadoMatricula()+registroCaptacion()+derivacionesCaptacion()+etapasCaptacion()+graficosSalidas() : '')+
-    '<section class="pendientes"><h2>Pendiente de validar ('+m.pendientes.length+')</h2>'+lista(m.pendientes)+'</section>'+
+    '<p class="muted">'+esc(m.resumen)+'</p>';
+  return cabeza+(m.panel === "matricula" ? vistasMatricula(m) : propuestaModulo(m));
+}
+
+function propuestaModulo(m){
+  var lista = function(arr){ return '<ul>'+arr.map(function(x){return '<li>'+conTema(x)+'</li>';}).join("")+'</ul>'; };
+  var html = '<section class="pendientes"><h2>Pendiente de validar ('+m.pendientes.length+')</h2>'+lista(m.pendientes)+'</section>'+
     '<h2 class="sec">Roles</h2><p>'+esc(m.roles)+'</p>';
   if(m.flujo){
     html += '<h2 class="sec">'+esc(m.flujo_titulo||"Flujo de contratación")+'</h2>'+listaFlujo(m.flujo);
@@ -68,8 +71,230 @@ function vistaModulo(m){
   return html;
 }
 
+// Colegio elegido en Matrícula: su posición en RED, o "" para toda la red.
+var colegioElegido = "";
+
+function colegiosVisibles(){ return colegioElegido === "" ? RED : [RED[colegioElegido]]; }
+
+function enColegio(r){ return colegioElegido === "" || r.colegio === Number(colegioElegido); }
+
+function sumarListas(listas){
+  return listas.reduce(function(t, l){ return t.map(function(n, i){ return n + l[i]; }); });
+}
+
+// Niveles del colegio elegido. En la red, en vez de cursos van los colegios.
+// Cada fila de cursos: [nombre, cupos, matriculados, antiguos sin renovar, SAE sin formalizar].
+function nivelesDe(colegios){
+  var red = colegios.length > 1, cupo = ESTADO_MATRICULA.cupo;
+  return CAPTACION.cursos.map(function(nombre, i){
+    var suyos = colegios.map(function(c){ return c.niveles[i]; });
+    return {
+      nivel:nombre,
+      previo:suyos.reduce(function(t, n){ return t + n[0]; }, 0),
+      cursos:red ?
+        suyos.map(function(n, c){ return [colegios[c].nombre, n[1].length * cupo].concat(sumarListas(n[1])); }) :
+        suyos[0][1].map(function(c, k){ return ["AB"[k], cupo].concat(c); }),
+      continuidad:sumarListas(suyos.map(function(n){ return n[2]; })),
+      sae:sumarListas(suyos.map(function(n){ return n[3]; }))
+    };
+  });
+}
+
+function motivosActuales(){
+  return ESTADO_MATRICULA.motivos.map(function(m, i){
+    return [m].concat(sumarListas(colegiosVisibles().map(function(c){ return c.motivos[i]; })));
+  });
+}
+
+function salidasDe(colegios, anio){
+  var suyas = colegios.map(function(c){ return c.salidas[anio]; });
+  return {
+    noRenovaron:suyas.reduce(function(t, x){ return t + x[0]; }, 0),
+    retiros:suyas.reduce(function(t, x){ return t + x[1]; }, 0),
+    causas:SALIDAS.destinos.map(function(d, i){ return sumarListas(suyas.map(function(x){ return x[2][i]; })); })
+  };
+}
+
+function salidasActuales(anio){ return salidasDe(colegiosVisibles(), anio); }
+
+function cifrasColegios(colegios){
+  var t = {cupos:0, matriculados:0, antiguos:0, sae:0, previo:0};
+  nivelesDe(colegios).forEach(function(n){
+    n.cursos.forEach(function(c){ t.cupos += c[1]; t.matriculados += c[2]; t.antiguos += c[3]; t.sae += c[4]; });
+    t.previo += n.previo;
+  });
+  t.pendientes = t.antiguos + t.sae;
+  t.potencial = t.matriculados + t.pendientes;
+  t.salidas = salidasDe(colegios, SALIDAS.inicial);
+  t.salidas = t.salidas.noRenovaron + t.salidas.retiros;
+  return t;
+}
+
+// Matrícula se divide en vistas: el resumen primero y las tablas a un clic. La vista va en la dirección (#cursos).
+function vistasMatricula(m){
+  return '<div class="filtros"><label>Colegio<select id="colegio"><option value="">Toda la red ('+RED.length+' colegios)</option>'+RED.map(function(c, i){
+    return '<option value="'+i+'">'+esc(c.nombre)+'</option>';
+  }).join("")+'</select></label></div><p class="muted">Colegios ficticios. El nivel central ve toda la red; cada colegio ve solo lo suyo.</p>'+
+    '<nav class="vistas" aria-label="Vistas de Matrícula">'+contenidoVistas(m).map(function(v){
+      return '<a href="#'+v[0]+'">'+v[1]+'</a>';
+    }).join("")+'</nav><div id="vistas"></div>';
+}
+
+function contenidoVistas(m){
+  return [
+    ["resumen", "Resumen", avisoEtapa()+resumenMatricula()],
+    ["colegios", "Colegios", tablaColegios()],
+    ["cursos", "Por nivel y curso", estadoMatricula()],
+    ["registro", "Registro y seguimiento", registroCaptacion()+derivacionesCaptacion()],
+    ["salidas", "Salidas", graficosSalidas()],
+    ["anual", "Indicadores por año", colegioElegido === "" || colegioElegido === "0" ? '<p class="muted">Ejemplo del '+esc(RED[0].nombre)+'.</p>'+panelMatricula() : '<p>Este panel solo tiene datos de ejemplo del '+esc(RED[0].nombre)+'.</p>'],
+    ["propuesta", "Propuesta", etapasCaptacion()+propuestaModulo(m)]
+  ];
+}
+
+function activarMatricula(m){
+  var selector = document.getElementById("colegio");
+  if(!selector) return;
+  var mostrar = function(){
+    var vistas = document.querySelectorAll("[data-vista]");
+    var pedida = location.hash.slice(1), elegida = vistas[0];
+    vistas.forEach(function(v){ if(v.dataset.vista === pedida) elegida = v; });
+    vistas.forEach(function(v){ v.hidden = v !== elegida; });
+    document.querySelectorAll(".vistas a").forEach(function(a){
+      if(a.hash === "#"+elegida.dataset.vista) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    return elegida;
+  };
+  var pintar = function(){
+    document.getElementById("vistas").innerHTML = contenidoVistas(m).map(function(v){
+      return '<div class="vista" data-vista="'+v[0]+'" tabindex="-1" aria-label="'+v[1]+'" role="region" hidden>'+v[2]+'</div>';
+    }).join("");
+    activarEtapa();
+    activarPanel();
+    activarEstado();
+    activarCaptacion();
+    activarSalidas();
+    mostrar();
+  };
+  var elegir = function(i){
+    colegioElegido = i;
+    selector.value = i;
+    pintar();
+  };
+  selector.addEventListener("change", function(){ elegir(selector.value); });
+  document.getElementById("vistas").addEventListener("click", function(e){
+    var boton = e.target.closest("[data-colegio]");
+    if(!boton) return;
+    elegir(boton.dataset.colegio);
+    if(location.hash === "" || location.hash === "#resumen") mostrar().focus({preventScroll:true});
+    else location.hash = "resumen";
+    window.scrollTo(0, 0);
+  });
+  window.addEventListener("hashchange", function(){
+    mostrar().focus({preventScroll:true});
+    window.scrollTo(0, 0);
+  });
+  pintar();
+}
+
+function botonColegio(i){ return '<button type="button" class="enlace" data-colegio="'+i+'">'+esc(RED[i].nombre)+'</button>'; }
+
+function tablaColegios(){
+  var columnas = ["Matriculados","Antiguos sin renovar","SAE sin formalizar","Avance","% ocupado","Diferencia con "+(ESTADO_MATRICULA.anio - 1),"Salidas "+SALIDAS.inicial];
+  var fila = function(nombre, t, actual){
+    var valores = [miles(t.matriculados), t.antiguos, t.sae, porcentaje(t.matriculados, t.potencial), porcentaje(t.matriculados, t.cupos), conSigno(t.matriculados - t.previo), t.salidas];
+    return '<tr role="row"'+(actual ? ' class="actual"' : '')+'><th role="rowheader" scope="row">'+nombre+'</th>'+valores.map(function(v, i){
+      return '<td role="cell" data-col="'+esc(columnas[i])+'">'+v+'</td>';
+    }).join("")+'</tr>';
+  };
+  return '<section class="panel" aria-labelledby="red-titulo"><h2 id="red-titulo">Comparación de la red, matrícula '+ESTADO_MATRICULA.anio+'</h2>'+
+    '<p class="muted">Colegios y cifras ficticias. Elige un colegio para ver su detalle.</p>'+
+    '<div class="tabla"><table role="table" class="cifras" id="red-tabla" aria-labelledby="red-titulo"><thead role="rowgroup"><tr role="row">'+
+    ["Colegio"].concat(columnas).map(function(c){ return '<th role="columnheader" scope="col">'+esc(c)+'</th>'; }).join("")+'</tr></thead><tbody role="rowgroup">'+
+    RED.map(function(c, i){ return fila(botonColegio(i), cifrasColegios([c]), String(i) === colegioElegido); }).join("")+
+    fila("Toda la red", cifrasColegios(RED))+'</tbody></table></div></section>';
+}
+
 function miles(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
 function porcentaje(parte, total){ return (parte / total * 100).toFixed(1).replace(".", ",") + "%"; }
+
+function fechaLarga(iso){
+  var meses = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  var f = iso.split("-").map(Number);
+  return f[2]+" de "+meses[f[1] - 1]+" de "+f[0];
+}
+
+function diasEntre(a, b){ return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); }
+
+function etapasDeZona(zona){
+  var fecha = function(f){ return f && typeof f === "object" ? f[zona] : f; };
+  return PROCESO.etapas.map(function(e){
+    return {nombre:e.nombre, hacer:e.hacer, orden:e.orden, desde:fecha(e.desde), hasta:fecha(e.hasta)};
+  });
+}
+
+function estadoEtapa(e, dia){
+  if(dia < e.desde) return "Por venir";
+  return e.hasta && dia > e.hasta ? "Terminada" : "En curso";
+}
+
+function plazoEtapa(e){ return e.hasta ? "Hasta el "+fechaLarga(e.hasta) : "Desde el "+fechaLarga(e.desde)+", sin día de término fijado"; }
+
+function proximaFecha(etapas, dia){
+  var hitos = [];
+  etapas.forEach(function(e){
+    if(e.desde > dia) hitos.push({fecha:e.desde, texto:"empieza «"+e.nombre+"»"});
+    if(e.hasta && e.hasta >= dia) hitos.push({fecha:e.hasta, texto:"termina «"+e.nombre+"»"});
+  });
+  if(!hitos.length) return "No quedan fechas oficiales del proceso "+PROCESO.anio+".";
+  hitos.sort(function(a, b){ return a.fecha.localeCompare(b.fecha); });
+  var mismas = hitos.filter(function(h){ return h.fecha === hitos[0].fecha; }).map(function(h){ return h.texto; });
+  var n = diasEntre(dia, hitos[0].fecha);
+  return fechaLarga(hitos[0].fecha)+" ("+(n === 0 ? "hoy" : n === 1 ? "mañana" : "en "+n+" días")+"): "+mismas.join(" y ")+".";
+}
+
+function datosEtapa(zona, dia){
+  var etapas = etapasDeZona(zona);
+  var curso = etapas.filter(function(e){ return estadoEtapa(e, dia) === "En curso"; }).sort(function(a, b){ return a.orden - b.orden; });
+  if(dia > PROCESO.vigente) return '<p class="etapa">Falta cargar el calendario del proceso siguiente</p>';
+  var html = curso.length ?
+    '<p class="etapa">'+esc(curso[0].nombre)+'</p><p class="muted">'+plazoEtapa(curso[0])+' · Zona: '+esc(PROCESO.zonas[zona])+'</p><p><strong>Qué toca hacer:</strong> '+esc(curso[0].hacer)+'</p>'+
+    curso.slice(1).map(function(e){
+      return '<p><strong>También en curso:</strong> '+esc(e.nombre)+'. '+plazoEtapa(e)+'. '+esc(e.hacer)+'</p>';
+    }).join("") :
+    '<p class="etapa">Entre etapas</p><p>Hoy no hay una etapa oficial en curso.</p>';
+  return html+'<p><strong>Próxima fecha:</strong> '+esc(proximaFecha(etapas, dia))+'</p>'+
+    '<details><summary>Ver todas las etapas</summary><ol class="etapas">'+etapas.map(function(e){
+      var estado = estadoEtapa(e, dia);
+      return '<li'+(estado === "En curso" ? ' class="actual" aria-current="step"' : '')+'><span>'+esc(e.nombre)+'<span class="muted">'+fechaCorta(e.desde)+(e.hasta ? " al "+fechaCorta(e.hasta) : " en adelante")+'</span></span><span class="badge'+(estado === "En curso" ? ' warn' : '')+'">'+estado+'</span></li>';
+    }).join("")+PROCESO.internas.map(function(e){
+      return '<li><span>'+esc(e.nombre)+'<span class="muted">'+esc(e.cuando)+'. Etapa interna del colegio</span></span><span class="badge">Fecha por fijar</span></li>';
+    }).join("")+'</ol></details>';
+}
+
+function avisoEtapa(){
+  return '<section class="aviso-etapa" aria-labelledby="pro-titulo"><h2 id="pro-titulo">En qué parte del proceso estamos</h2>'+
+    '<div id="pro-datos" aria-live="polite"></div>'+
+    '<details><summary>Cambiar la zona o la fecha</summary><div class="filtros"><label>Zona del colegio<select id="pro-zona">'+Object.keys(PROCESO.zonas).map(function(z){
+      return '<option value="'+z+'"'+(z === PROCESO.inicial ? ' selected' : '')+'>'+esc(PROCESO.zonas[z])+'</option>';
+    }).join("")+'</select></label><label>Ver el aviso en otra fecha<input type="date" id="pro-dia" value="'+hoy()+'"></label></div></details>'+
+    '<p class="muted">Fechas del <a href="'+PROCESO.fuente+'">calendario oficial de admisión '+PROCESO.anio+'</a>.</p></section>';
+}
+
+function activarEtapa(){
+  var zona = document.getElementById("pro-zona"), dia = document.getElementById("pro-dia");
+  if(!zona) return;
+  var pintar = function(){
+    var abierto = document.querySelector("#pro-datos details[open]");
+    document.getElementById("pro-datos").innerHTML = datosEtapa(zona.value, dia.value || hoy());
+    var lista = document.querySelector("#pro-datos details");
+    if(abierto && lista) lista.open = true;
+  };
+  zona.addEventListener("change", pintar);
+  dia.addEventListener("change", pintar);
+  pintar();
+}
 
 function panelMatricula(){
   var anios = Object.keys(PANEL_MATRICULA.anios).map(function(a){
@@ -159,58 +384,76 @@ function sumar(filas){
 function cifrasCurso(c){ return [c[1], c[2], c[3], c[4], c[1] - c[2]]; }
 
 function filasEstado(nivel){
-  var n = ESTADO_MATRICULA.niveles;
-  if(nivel !== "") return n[nivel].cursos.map(function(c){ return [n[nivel].nivel+" "+c[0]].concat(cifrasCurso(c)); });
+  var n = nivelesDe(colegiosVisibles());
+  if(nivel !== "") return n[nivel].cursos.map(function(c){ return [n[nivel].nivel+(colegioElegido === "" ? ", " : " ")+c[0]].concat(cifrasCurso(c)); });
   return n.map(function(x){ return [x.nivel].concat(sumar(x.cursos.map(cifrasCurso))); });
 }
 
+// nombre ya viene como HTML seguro.
 function barra(nombre, n, mayor){
-  return '<li><span>'+esc(nombre)+'</span><span class="pista"><span class="barra" style="width:'+(n / mayor * 85)+'%"></span><strong>'+miles(n)+'</strong></span></li>';
+  return '<li><span>'+nombre+'</span><span class="pista"><span class="barra" style="width:'+(n / mayor * 85)+'%"></span><strong>'+miles(n)+'</strong></span></li>';
 }
 
-function monitoreoMatricula(){
-  var niveles = ESTADO_MATRICULA.niveles.map(function(n){
+function nivelesMatricula(){
+  return nivelesDe(colegiosVisibles()).map(function(n){
     var t = sumar(n.cursos.map(cifrasCurso));
     return {nivel:n.nivel, matriculados:t[1], pendientes:t[2] + t[3], previo:n.previo};
   });
-  var suma = function(k){ return niveles.reduce(function(t, n){ return t + n[k]; }, 0); };
-  var matriculados = suma("matriculados"), pendientes = suma("pendientes"), previo = suma("previo");
-  var potencial = matriculados + pendientes, dif = matriculados - previo;
-  var prioridades = niveles.slice().sort(function(a, b){ return b.pendientes - a.pendientes; }).slice(0, 4);
-  var anio = ESTADO_MATRICULA.anio;
-  return '<section class="panel" aria-labelledby="mon-titulo"><h2 id="mon-titulo">Monitoreo de matrícula '+anio+'</h2>'+
-    '<p class="muted">Cifras ficticias.</p><h3 class="solo-lector">Indicadores</h3><div class="datos">'+
-    dato("Matrículas efectivas", miles(matriculados), "Con fecha y respaldo")+
-    dato("Estudiantes potenciales", miles(potencial), "Matriculados más pendientes")+
-    dato("Pendientes de matrícula", miles(pendientes), "Continuidad y SAE")+
-    dato("Avance de matrícula", porcentaje(matriculados, potencial), miles(matriculados)+" de "+miles(potencial)+" potenciales")+
-    '</div><div class="graficos"><div><h3 id="mon-prioridades">Niveles con más pendientes</h3><ul class="barras" aria-labelledby="mon-prioridades">'+
-    prioridades.map(function(n){ return barra(n.nivel, n.pendientes, prioridades[0].pendientes); }).join("")+'</ul></div>'+
-    '<div><h3 id="mon-anterior">Comparación con '+(anio - 1)+'</h3><p><strong>'+(dif > 0 ? "+" : dif < 0 ? "−" : "")+Math.abs(dif)+'</strong> matrículas</p>'+
-    '<ul class="barras" aria-labelledby="mon-anterior">'+barra(anio - 1, previo, Math.max(previo, matriculados))+barra(anio, matriculados, Math.max(previo, matriculados))+'</ul></div></div>'+
-    '<details class="agregar"><summary>Ver diferencia por nivel</summary><div class="tabla"><table role="table" class="cifras" aria-labelledby="mon-anterior"><thead role="rowgroup"><tr role="row">'+
-    ["Nivel", anio - 1, anio, "Diferencia"].map(function(c){ return '<th role="columnheader" scope="col">'+c+'</th>'; }).join("")+'</tr></thead><tbody role="rowgroup">'+
-    niveles.map(function(n){ return filaCifras([n.nivel, n.previo, n.matriculados, n.matriculados - n.previo], [anio - 1, anio, "Diferencia"]); }).join("")+
-    '</tbody></table></div></details></section>';
 }
+
+// Tarjeta que lleva a la vista con el detalle. filtro: con qué filtro se abre el registro.
+function tarjeta(vista, nombre, valor, nota, filtro){
+  return '<a class="dato" href="#'+vista+'"'+(filtro ? ' data-filtro="'+filtro+'"' : '')+'><h3>'+esc(nombre)+'</h3><p class="valor">'+esc(valor)+'</p><p class="muted">'+esc(nota)+'</p></a>';
+}
+
+function casosDelDirector(){ return CAPTACION.registros.filter(function(r){ return enColegio(r) && derivado(r); }).length; }
+
+function resumenMatricula(){
+  var anio = ESTADO_MATRICULA.anio, enRed = colegioElegido === "", t = cifrasColegios(colegiosVisibles());
+  var dif = t.matriculados - t.previo, mayor = Math.max(t.previo, t.matriculados);
+  var porPendientes = function(a, b){ return b.pendientes - a.pendientes; };
+  var prioridades = nivelesMatricula().sort(porPendientes).slice(0, enRed ? 6 : 4);
+  var colegios = RED.map(function(c, i){ return {i:i, pendientes:cifrasColegios([c]).pendientes}; }).sort(porPendientes);
+  return '<section class="panel" aria-labelledby="mon-titulo"><h2 id="mon-titulo">Lo importante de la matrícula '+anio+': '+(enRed ? "toda la red" : esc(RED[colegioElegido].nombre))+'</h2>'+
+    '<p class="muted">Cifras ficticias. Elige una tarjeta para ver el detalle; el registro trae solo algunos casos de ejemplo.</p><div class="datos">'+
+    tarjeta(enRed ? "colegios" : "cursos", "Avance de matrícula", porcentaje(t.matriculados, t.potencial), miles(t.matriculados)+" matriculados de "+miles(t.potencial)+" potenciales")+
+    tarjeta("registro", "Antiguos sin renovar", miles(t.antiguos), "Continuidad pendiente", "antiguos")+
+    tarjeta("registro", "SAE sin formalizar", miles(t.sae), "Asignados que no se matriculan", "sae")+
+    tarjeta("registro", "Por resolver del director", casosDelDirector(), "Casos de ejemplo derivados", "director")+
+    tarjeta("cursos", "Cupos ocupados", porcentaje(t.matriculados, t.cupos), miles(t.cupos - t.matriculados)+" vacantes de "+miles(t.cupos)+" cupos")+
+    tarjeta("salidas", "Salidas en "+SALIDAS.inicial, miles(t.salidas), "Causa principal: "+causasOrdenadas(SALIDAS.inicial, "")[0].causa.toLowerCase())+
+    '</div><div class="graficos">'+
+    (enRed ? '<div><h3 id="mon-colegios">Pendientes por colegio</h3><ul class="barras" aria-labelledby="mon-colegios">'+
+      colegios.map(function(c){ return barra(botonColegio(c.i), c.pendientes, colegios[0].pendientes); }).join("")+'</ul></div>' : '')+
+    '<div><h3 id="mon-prioridades">Niveles con más pendientes</h3><ul class="barras" aria-labelledby="mon-prioridades">'+
+    prioridades.map(function(n){ return barra(esc(n.nivel), n.pendientes, prioridades[0].pendientes); }).join("")+'</ul>'+
+    (enRed ? '' : '</div><div>')+'<h3 id="mon-anterior"'+(enRed ? ' class="otro"' : '')+'>Comparación con '+(anio - 1)+'</h3><p><strong>'+conSigno(dif)+'</strong> matrículas</p>'+
+    '<ul class="barras" aria-labelledby="mon-anterior">'+barra(anio - 1, t.previo, mayor)+barra(anio, t.matriculados, mayor)+'</ul></div></div></section>';
+}
+
+function conSigno(n){ return (n > 0 ? "+" : n < 0 ? "−" : "")+miles(Math.abs(n)); }
 
 function estadoMatricula(){
   var cabeza = function(cols){
     return '<thead role="rowgroup"><tr role="row">'+cols.map(function(c){ return '<th role="columnheader" scope="col">'+esc(c)+'</th>'; }).join("")+'</tr></thead>';
   };
-  return monitoreoMatricula()+'<section class="panel" aria-labelledby="est-titulo"><h2 id="est-titulo">Estado de matrícula '+ESTADO_MATRICULA.anio+' por nivel y curso</h2>'+
-    '<p class="muted">Cifras ficticias. Elige un nivel para ver sus cursos. Cada curso tiene un cupo aproximado de 45. Las vacantes son los cupos menos los matriculados, y el % ocupado cuenta solo a los matriculados.</p>'+
-    '<div class="filtros"><label>Nivel<select id="est-nivel"><option value="">Todos los niveles</option>'+ESTADO_MATRICULA.niveles.map(function(n, i){
-      return '<option value="'+i+'">'+esc(n.nivel)+'</option>';
+  return '<section class="panel" aria-labelledby="est-titulo"><h2 id="est-titulo">Estado de matrícula '+ESTADO_MATRICULA.anio+' por nivel y curso</h2>'+
+    '<p class="muted">Cifras ficticias. Elige un nivel para ver '+(colegioElegido === "" ? "los colegios" : "sus cursos")+'. Cada curso tiene un cupo aproximado de 45. Las vacantes son los cupos menos los matriculados, y el % ocupado cuenta solo a los matriculados.</p>'+
+    '<div class="filtros"><label>Nivel<select id="est-nivel"><option value="">Todos los niveles</option>'+CAPTACION.cursos.map(function(n, i){
+      return '<option value="'+i+'">'+esc(n)+'</option>';
     }).join("")+'</select></label><button type="button" id="est-bajar">Descargar para Excel</button></div>'+
     '<div class="tabla"><table role="table" class="cifras" aria-labelledby="est-titulo">'+cabeza(["Nivel o curso"].concat(COLUMNAS_ESTADO))+'<tbody role="rowgroup" id="est-filas"></tbody></table></div>'+
     '<h3 id="est-motivos">Motivos de no matrícula</h3><p class="muted">Por qué las familias pendientes aún no concretan, según el seguimiento.</p>'+
     '<div class="tabla"><table role="table" class="cifras" aria-labelledby="est-motivos">'+cabeza(["Motivo","Antiguos sin renovar","SAE sin formalizar"])+'<tbody role="rowgroup">'+
-    ESTADO_MATRICULA.motivos.map(function(m){ return filaCifras(m, ["Antiguos sin renovar","SAE sin formalizar"]); }).join("")+
+    motivosActuales().map(function(m){ return filaCifras(m, ["Antiguos sin renovar","SAE sin formalizar"]); }).join("")+
     '</tbody></table></div>'+
     '<h3 id="est-situacion">Pendientes por situación</h3><p class="muted">Una reserva sigue contando como pendiente hasta confirmar la matrícula.</p>'+
     '<div class="filtros"><label>Ver<select id="est-via"><option value="continuidad">Continuidad</option><option value="sae">Asignación SAE</option></select></label></div>'+
     '<div class="tabla"><table role="table" class="cifras" aria-labelledby="est-situacion">'+cabeza(["Nivel"].concat(ESTADO_MATRICULA.situaciones))+'<tbody role="rowgroup" id="est-situaciones"></tbody></table></div>'+
+    '<h3 id="est-diferencia">Diferencia con '+(ESTADO_MATRICULA.anio - 1)+'</h3>'+
+    '<div class="tabla"><table role="table" class="cifras" aria-labelledby="est-diferencia">'+cabeza(["Nivel", ESTADO_MATRICULA.anio - 1, ESTADO_MATRICULA.anio, "Diferencia"])+'<tbody role="rowgroup">'+
+    nivelesMatricula().map(function(n){ return filaCifras([n.nivel, n.previo, n.matriculados, conSigno(n.matriculados - n.previo)], [ESTADO_MATRICULA.anio - 1, ESTADO_MATRICULA.anio, "Diferencia"]); }).join("")+
+    '</tbody></table></div>'+
     '<p id="est-aviso" class="solo-lector" role="status"></p></section>';
 }
 
@@ -231,7 +474,7 @@ function activarEstado(){
   };
   var via = document.getElementById("est-via");
   var pintarSituacion = function(){
-    var filas = ESTADO_MATRICULA.niveles.map(function(n){ return [n.nivel].concat(n[via.value]); });
+    var filas = nivelesDe(colegiosVisibles()).map(function(n){ return [n.nivel].concat(n[via.value]); });
     document.getElementById("est-situaciones").innerHTML = conTotal(filas).map(function(f){ return filaCifras(f, ESTADO_MATRICULA.situaciones); }).join("");
   };
   via.addEventListener("change", function(){
@@ -245,7 +488,7 @@ function activarEstado(){
   });
   // La planilla siempre lleva todos los cursos, sin importar el nivel elegido.
   document.getElementById("est-bajar").addEventListener("click", function(){
-    var cursos = ESTADO_MATRICULA.niveles.reduce(function(t, n, i){ return t.concat(filasEstado(i)); }, []);
+    var cursos = CAPTACION.cursos.reduce(function(t, n, i){ return t.concat(filasEstado(i)); }, []);
     descargar("estado-matricula-"+ESTADO_MATRICULA.anio+"-ficticio.csv", [["Curso"].concat(COLUMNAS_ESTADO)].concat(conOcupacion(cursos)));
   });
   pintar();
@@ -257,7 +500,8 @@ var FILTROS_CAPTACION = {
   nuevo:{nombre:"Solo nuevos", prueba:function(r){ return r.tipo === "nuevo"; }},
   continuidad:{nombre:"Solo continuidad", prueba:function(r){ return r.tipo === "continuidad"; }},
   antiguos:{nombre:"Antiguos sin renovar", prueba:function(r){ return r.tipo === "continuidad" && enGestion(r); }},
-  sae:{nombre:"SAE sin formalizar", prueba:function(r){ return r.origen === "Asignación SAE" && enGestion(r); }}
+  sae:{nombre:"SAE sin formalizar", prueba:function(r){ return r.origen === "Asignación SAE" && enGestion(r); }},
+  director:{nombre:"Derivados al director", prueba:derivado}
 };
 
 function enGestion(r){ return CAPTACION.tipos[r.tipo].cerrados.indexOf(r.estado) < 0; }
@@ -277,6 +521,7 @@ function registroCaptacion(){
       return '<th role="columnheader" scope="col">'+c+'</th>';
     }).join("")+'</tr></thead><tbody role="rowgroup" id="cap-filas"></tbody></table></div>'+
     '<details class="agregar"><summary>Agregar al registro</summary><form id="cap-form" autocomplete="off"><div class="campos">'+
+    (colegioElegido === "" ? '<label>Colegio<select name="colegio">'+RED.map(function(c, i){ return '<option value="'+i+'">'+esc(c.nombre)+'</option>'; }).join("")+'</select></label>' : '')+
     '<label>Tipo<select name="tipo">'+tipos+'</select></label>'+
     '<label>Estudiante<input name="estudiante" required maxlength="80"></label>'+
     '<label>Apoderado<input name="apoderado" required maxlength="80"></label>'+
@@ -296,7 +541,7 @@ function registroCaptacion(){
 function resumenCaptacion(){
   return Object.keys(CAPTACION.tipos).map(function(t){
     var tipo = CAPTACION.tipos[t];
-    var suyos = CAPTACION.registros.filter(function(r){ return r.tipo === t; });
+    var suyos = CAPTACION.registros.filter(function(r){ return enColegio(r) && r.tipo === t; });
     var logrados = suyos.filter(function(r){ return r.estado === tipo.logrado; }).length;
     var abiertos = suyos.filter(function(r){ return enGestion(r); }).length;
     return dato(tipo.plural, suyos.length, tipo.logrado+": "+logrados+" · En gestión: "+abiertos);
@@ -368,7 +613,7 @@ function fichaSeguimiento(r, director){
 }
 
 function visibleEn(r, filtro, texto){
-  return FILTROS_CAPTACION[filtro].prueba(r) && [r.estudiante, r.rut, r.apoderado].join(" ").toLowerCase().indexOf(texto.trim().toLowerCase()) >= 0;
+  return enColegio(r) && FILTROS_CAPTACION[filtro].prueba(r) && [r.estudiante, r.rut, r.apoderado].join(" ").toLowerCase().indexOf(texto.trim().toLowerCase()) >= 0;
 }
 
 function filasCaptacion(filtro, texto){
@@ -376,7 +621,7 @@ function filasCaptacion(filtro, texto){
     if(!visibleEn(r, filtro, texto)) return "";
     var tipo = CAPTACION.tipos[r.tipo];
     var celda = function(col, html){ return '<td role="cell" data-col="'+esc(col)+'">'+html+'</td>'; };
-    return '<tr role="row"><th role="rowheader" scope="row">'+esc(r.estudiante)+'<span class="muted">Apoderado: '+esc(r.apoderado)+'</span><span class="muted">'+esc(r.telefono || r.correo || "Sin contacto")+'</span></th>'+
+    return '<tr role="row"><th role="rowheader" scope="row">'+esc(r.estudiante)+(colegioElegido === "" ? '<span class="muted">'+esc(RED[r.colegio].nombre)+'</span>' : '')+'<span class="muted">Apoderado: '+esc(r.apoderado)+'</span><span class="muted">'+esc(r.telefono || r.correo || "Sin contacto")+'</span></th>'+
       celda("Tipo y origen", esc(tipo.nombre)+'<span class="muted">'+esc(r.origen)+'</span>')+
       celda("Curso "+CAPTACION.anio, esc(r.curso))+
       celda("Estado", esc(r.estado)+(derivado(r) ? '<span class="muted">Derivado al director</span>' : ''))+
@@ -390,7 +635,10 @@ function activarCaptacion(){
   var form = document.getElementById("cap-form");
   if(!form) return;
   var filtro = document.getElementById("cap-filtro"), filas = document.getElementById("cap-filas"), aviso = document.getElementById("cap-aviso");
-  var resumir = function(){ document.getElementById("cap-resumen").innerHTML = resumenCaptacion(); };
+  var resumir = function(){
+    document.getElementById("cap-resumen").innerHTML = resumenCaptacion();
+    document.querySelector('[data-filtro="director"] .valor').textContent = casosDelDirector();
+  };
   var buscar = document.getElementById("cap-buscar"), bandeja = document.getElementById("der-filas");
   var listar = function(){
     filas.innerHTML = filasCaptacion(filtro.value, buscar.value) || '<tr role="row"><td role="cell" colspan="6">Ningún registro coincide.</td></tr>';
@@ -398,6 +646,14 @@ function activarCaptacion(){
   };
   var contar = function(){ aviso.textContent = "Registros en la tabla: "+filas.querySelectorAll("th").length+"."; };
   var alGuardar = function(texto){ resumir(); listar(); aviso.textContent = texto; };
+  document.querySelectorAll("a[data-filtro]").forEach(function(a){
+    a.addEventListener("click", function(){
+      filtro.value = a.dataset.filtro;
+      buscar.value = "";
+      listar();
+      contar();
+    });
+  });
   var segunTipo = function(){
     var tipo = CAPTACION.tipos[form.elements.tipo.value];
     form.elements.origen.innerHTML = opciones(tipo.origenes);
@@ -417,13 +673,13 @@ function activarCaptacion(){
     var visibles = CAPTACION.registros.filter(function(r){ return visibleEn(r, filtro.value, buscar.value); });
     var si = function(r, estado){ return r.estado === estado ? "SÍ" : "NO"; };
     descargar("captacion-"+CAPTACION.anio+"-ficticio.csv", [["N°","Nivel","Nombre estudiante","RUT","Nombre apoderado","Teléfono","Mail","Matrícula "+CAPTACION.anio,"Acción desarrollada",
-      "Acuerdo reserva de matrícula","Indecisión","Caso borde","Cambio de colegio por fuerza mayor","Observaciones","Estado","Próxima acción o causa","Responsable","Fecha de cumplimiento","Motivo de no matrícula","Última consulta"]].concat(visibles.map(function(r, i){
+      "Acuerdo reserva de matrícula","Indecisión","Caso borde","Cambio de colegio por fuerza mayor","Observaciones","Estado","Próxima acción o causa","Responsable","Fecha de cumplimiento","Motivo de no matrícula","Última consulta","Colegio"]].concat(visibles.map(function(r, i){
       var ultima = (r.seguimiento || [])[0];
       return [i + 1, r.curso, r.estudiante, r.rut, r.apoderado, r.telefono, r.correo, r.tipo === "continuidad" ? "Continuidad" : r.origen,
         ultima ? fechaCorta(ultima.fecha)+" "+ultima.autor+", "+ultima.medio.toLowerCase() : "",
         si(r, "Acuerdo de reserva"), si(r, "Indecisión"), si(r, "Caso borde"), si(r, "Cambio por fuerza mayor"),
         !ultima ? "" : ultima.estado === "Caso borde" ? "Antecedente restringido" : ultima.nota,
-        r.estado, siguientePaso(r), enGestion(r) ? r.responsable : "", enGestion(r) && r.plazo ? fechaCorta(r.plazo) : "", enGestion(r) ? r.motivo : "", ultima ? fechaCorta(ultima.fecha) : ""];
+        r.estado, siguientePaso(r), enGestion(r) ? r.responsable : "", enGestion(r) && r.plazo ? fechaCorta(r.plazo) : "", enGestion(r) ? r.motivo : "", ultima ? fechaCorta(ultima.fecha) : "", RED[r.colegio].nombre];
     })));
     aviso.textContent = "Se descargaron "+visibles.length+" registros, según lo que muestra la tabla.";
   });
@@ -440,6 +696,7 @@ function activarCaptacion(){
     e.preventDefault();
     var r = {};
     ["tipo","estudiante","rut","apoderado","telefono","correo","curso","origen","estado","accion","responsable","plazo"].forEach(function(k){ r[k] = form.elements[k].value.trim(); });
+    r.colegio = Number(colegioElegido === "" ? form.elements.colegio.value : colegioElegido);
     var falta = ["estudiante","apoderado"].filter(function(k){ return !r[k]; })[0];
     if(falta){
       aviso.textContent = "Falta el nombre del "+falta+".";
@@ -461,8 +718,8 @@ function activarCaptacion(){
 
 function filasDerivadas(){
   return CAPTACION.registros.map(function(r, i){
-    if(!derivado(r)) return "";
-    return '<tr role="row"><th role="rowheader" scope="row">'+esc(r.estudiante)+'<span class="muted">'+esc(r.curso)+'</span></th>'+
+    if(!enColegio(r) || !derivado(r)) return "";
+    return '<tr role="row"><th role="rowheader" scope="row">'+esc(r.estudiante)+'<span class="muted">'+esc(r.curso)+(colegioElegido === "" ? ", "+esc(RED[r.colegio].nombre) : "")+'</span></th>'+
       '<td role="cell" data-col="Motivo">'+esc(r.estado)+(r.estado === "Caso borde" ? '<span class="muted">Acceso restringido</span>' : '')+'</td>'+
       '<td role="cell" data-col="Decisión requerida">'+esc(CAPTACION.derivaciones[r.estado])+'</td>'+
       '<td role="cell" data-col="Resolución"><button type="button" data-resolver="'+i+'" aria-label="Resolver caso de '+esc(r.estudiante)+'">Resolver</button></td></tr>';
@@ -530,13 +787,18 @@ function abrirSeguimiento(i, alGuardar, director){
   dialogo.showModal();
 }
 
-function totalSalidas(anio){ return SALIDAS.anios[anio].noRenovaron + SALIDAS.anios[anio].retiros; }
+function totalSalidas(anio){
+  var d = salidasActuales(anio);
+  return d.noRenovaron + d.retiros;
+}
+
+function aniosSalidas(){ return Object.keys(RED[0].salidas); }
 
 function graficosSalidas(){
-  var anios = Object.keys(SALIDAS.anios);
+  var anios = aniosSalidas();
   var mayor = Math.max.apply(null, anios.map(totalSalidas));
   var columnas = anios.map(function(a){
-    var d = SALIDAS.anios[a];
+    var d = salidasActuales(a);
     var tramo = function(clase, n, texto){
       return '<span class="tramo '+clase+'" style="height:'+(n / mayor * 150)+'px" data-dato="'+n+' '+texto+'"></span>';
     };
@@ -562,18 +824,22 @@ function graficosSalidas(){
     '<details class="agregar"><summary>Ver los datos en tabla</summary><div class="tabla"><table role="table" aria-labelledby="sal-titulo"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Salidas</th>'+
     anios.map(function(a){ return '<th role="columnheader" scope="col">'+a+'</th>'; }).join("")+'</tr></thead><tbody role="rowgroup">'+
     fila("Total", anios.map(totalSalidas))+
-    fila("No renovaron", anios.map(function(a){ return SALIDAS.anios[a].noRenovaron; }))+
-    fila("Se retiraron en el año", anios.map(function(a){ return SALIDAS.anios[a].retiros; }))+
+    fila("No renovaron", anios.map(function(a){ return salidasActuales(a).noRenovaron; }))+
+    fila("Se retiraron en el año", anios.map(function(a){ return salidasActuales(a).retiros; }))+
     SALIDAS.destinos.map(function(d, i){ return fila("Destino: "+d.toLowerCase(), anios.map(function(a){ return salidasPorDestino(a, i); })); }).join("")+
     SALIDAS.causas.map(function(c, i){ return fila("Causa: "+c.toLowerCase(), anios.map(function(a){ return salidasPorCausa(a, i, ""); })); }).join("")+
     '</tbody></table></div></details><p id="sal-aviso" class="solo-lector" role="status"></p></section>';
 }
 
-function barrasCausas(anio, destino){
-  var anios = anio ? [anio] : Object.keys(SALIDAS.anios);
-  var filas = SALIDAS.causas.map(function(c, i){
+function causasOrdenadas(anio, destino){
+  var anios = anio ? [anio] : aniosSalidas();
+  return SALIDAS.causas.map(function(c, i){
     return {causa:c, n:anios.reduce(function(t, a){ return t + salidasPorCausa(a, i, destino); }, 0)};
   }).filter(function(f){ return f.n; }).sort(function(a, b){ return b.n - a.n; });
+}
+
+function barrasCausas(anio, destino){
+  var filas = causasOrdenadas(anio, destino);
   var total = filas.reduce(function(t, f){ return t + f.n; }, 0);
   return filas.map(function(f){
     return '<li data-dato="'+porcentaje(f.n, total)+' de estas salidas"><span>'+esc(f.causa)+'</span>'+
@@ -596,13 +862,13 @@ function activarSalidas(){
 
 // Suma las salidas de una causa. Sin destino, cuenta todos los destinos.
 function salidasPorCausa(anio, causa, destino){
-  return SALIDAS.anios[anio].causas.reduce(function(t, cifras, d){
+  return salidasActuales(anio).causas.reduce(function(t, cifras, d){
     return destino === "" || Number(destino) === d ? t + cifras[causa] : t;
   }, 0);
 }
 
 function salidasPorDestino(anio, destino){
-  return SALIDAS.anios[anio].causas[destino].reduce(function(t, n){ return t + n; }, 0);
+  return salidasActuales(anio).causas[destino].reduce(function(t, n){ return t + n; }, 0);
 }
 
 // Destaca el tema cuando el texto empieza con «Tema: detalle».
@@ -637,8 +903,5 @@ document.addEventListener("DOMContentLoaded", function(){
   if(pag === "inicio") c.innerHTML = inicio();
   else if(pag === "estructuracion") c.innerHTML = estructuracion();
   else if(pag === "modulo") c.innerHTML = vistaModulo(MODULOS.filter(function(m){ return m.id === document.body.dataset.modulo; })[0]);
-  activarPanel();
-  activarEstado();
-  activarCaptacion();
-  activarSalidas();
+  if(pag === "modulo") activarMatricula(MODULOS.filter(function(m){ return m.id === document.body.dataset.modulo; })[0]);
 });
