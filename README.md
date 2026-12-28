@@ -68,8 +68,10 @@ Los sistemas, roles y datos de la carga ficticia son genéricos y se reemplazan 
 
 ## Módulo de matrícula
 
-- **Estado** (`/matricula/`): avance por nivel comparado con el año anterior, pendientes por situación, cupo, porcentaje ocupado y vacantes por curso, y gráficos de cuántos se van cada año y por qué.
+- **Resumen** (`/matricula/`): solo lo importante, con gráficos de cuántos se van cada año y por qué.
+- **Tablas** (`/matricula/tablas/`): avance por nivel comparado con el año anterior, pendientes por situación, y cupo, porcentaje ocupado y vacantes por curso.
 - **Registro y seguimiento** (`/matricula/registros/`): un caso por estudiante, antiguo o nuevo, con contacto del apoderado, responsable, próxima acción, fecha de cumplimiento y última consulta. Cada contacto con la familia queda en un historial que no se edita.
+- **Etapa del proceso:** el resumen y el registro muestran en qué etapa estamos, qué toca hacer y qué viene. Las etapas y sus fechas se cargan cada año en el admin.
 - **Reglas:** una reserva sigue pendiente; confirmar la matrícula exige folio o respaldo; los casos borde, la indecisión en dos contactos seguidos y los cierres pasan a Dirección, que es quien valida un cierre sin matrícula, con destino y causa.
 - **Planilla Excel:** estado por curso, antiguos sin renovar, asignados SAE sin formalizar, y gestiones con motivos. Cada descarga queda registrada con su autor.
 - **Acceso:** grupos «Encargado de admisión y matrícula», «Dirección de colegio» y «Matrícula nivel central» (`matricula/permisos.py`). Cada persona ve solo los colegios donde está asignada en el admin, salvo nivel central. Lo conversado en un caso borde lo leen solo Dirección y quien lo anotó.

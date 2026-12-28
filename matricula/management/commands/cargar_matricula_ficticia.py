@@ -9,7 +9,7 @@ Uso:  python manage.py cargar_matricula_ficticia [--borrar] [--usuarios-demo]
 import os
 import random
 import secrets
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -18,7 +18,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from matricula.models import Colegio, Curso, Descarga, Gestion, Registro
+from matricula.models import Colegio, Curso, Descarga, Etapa, Gestion, Registro
 from matricula.permisos import asegurar_roles
 
 T, V, E, D, C = Registro.Tipo, Registro.Via, Registro.Estado, Registro.Destino, Registro.Causa
@@ -27,6 +27,27 @@ NOMBRES = ["Emilia", "Martín", "Antonia", "Tomás", "Sofía", "Lucas", "Isidora
 APELLIDOS = ["Rojas", "Pérez", "Muñoz", "Vidal", "Lagos", "González", "Fuentes", "Mora", "Araya", "Soto"]
 NIVELES = [1, 3, 6, 9, 11, 13]
 ANIO = 2027
+
+# (etapa, desde, hasta, oficial, qué toca hacer). Las oficiales son del calendario SAE 2027
+# publicado, con la zona sur en Anótate en la Lista, que no informa término. Las internas
+# siguen la propuesta del cliente; sus días exactos son de ejemplo.
+ETAPAS = [
+    ("Postulación al SAE", date(2026, 8, 4), date(2026, 8, 27), True, "Orientar a las familias nuevas para que postulen."),
+    ("Resultados del SAE", date(2026, 10, 15), date(2026, 10, 21), True, "Contactar a las familias asignadas al colegio."),
+    ("Periodo complementario del SAE", date(2026, 11, 10), date(2026, 11, 17), True,
+     "Orientar a quienes no quedaron asignados o no postularon."),
+    ("Resultados del complementario", date(2026, 12, 1), date(2026, 12, 1), True, "Contactar a las nuevas familias asignadas."),
+    ("Matrícula", date(2026, 12, 9), date(2026, 12, 22), True,
+     "Matricular a asignados y antiguos. Un asignado que no se matricula en este plazo pierde el cupo."),
+    ("Anótate en la Lista", date(2026, 12, 16), None, True,
+     "Ofrecer las vacantes disponibles. La familia tiene 2 días hábiles para responder."),
+    ("Entrega de la cartera al nivel central", date(2026, 12, 28), date(2026, 12, 31), False,
+     "Dejar cada caso pendiente con situación, contacto y próxima acción antes de las vacaciones."),
+    ("Seguimiento de verano", date(2027, 1, 1), date(2027, 2, 28), False,
+     "El nivel central contacta a las familias pendientes y anota cada gestión."),
+    ("Retorno de los casos al colegio", date(2027, 3, 1), date(2027, 3, 31), False,
+     "El colegio retoma los casos hasta matricular o cerrar con fundamento."),
+]
 
 # Cuentas de revisión: (usuario, grupo, cuántos colegios ve por asignación).
 USUARIOS_DEMO = [
@@ -70,7 +91,7 @@ class Command(BaseCommand):
             raise CommandError("Solo corre con NOTA_INSTALLATION=dev o demo: carga y borra datos de prueba.")
         asegurar_roles()
         if borrar:
-            for modelo in (Gestion, Registro, Curso, Colegio, Descarga):
+            for modelo in (Gestion, Registro, Curso, Colegio, Descarga, Etapa):
                 modelo.objects.all().delete()
         elif Colegio.objects.exists():
             raise CommandError("Ya hay datos. Usa --borrar para reemplazarlos.")
@@ -81,6 +102,10 @@ class Command(BaseCommand):
         # Autora de las gestiones de ejemplo; no puede ingresar.
         self.autor, _ = get_user_model().objects.get_or_create(
             username="demo.historial", defaults={"password": "!", "is_active": False},
+        )
+        Etapa.objects.bulk_create(
+            Etapa(anio=ANIO, nombre=nombre, desde=desde, hasta=hasta, que_hacer=que_hacer, oficial=oficial)
+            for nombre, desde, hasta, oficial, que_hacer in ETAPAS
         )
         self.registros, self.gestiones = [], []
         for n, colegio in enumerate(colegios):

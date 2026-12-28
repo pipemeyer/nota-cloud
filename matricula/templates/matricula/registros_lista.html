@@ -3,6 +3,7 @@
 {% block contenido %}
 <h1>Registro de matrícula {{ anio }}</h1>
 <p class="bajada">Antiguos y nuevos, con la fecha de la última consulta. Primero van las familias que nadie ha contactado y los contactos más antiguos.</p>
+{% include "matricula/_etapa.html" %}
 
 <form class="filtros" method="get">
   {% include "matricula/_alcance.html" %}

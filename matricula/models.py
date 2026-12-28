@@ -51,6 +51,50 @@ class Nivel(models.IntegerChoices):
     MEDIO_4 = 14, "IV medio"
 
 
+class Etapa(models.Model):
+    """Una etapa del proceso de un año. Las fechas cambian cada año: se cargan en el admin.
+
+    Pueden toparse: el seguimiento interno corre a la vez que el calendario oficial.
+    """
+
+    anio = models.PositiveSmallIntegerField("año del proceso", help_text="El año escolar para el que se matricula.")
+    nombre = models.CharField(max_length=120)
+    desde = models.DateField()
+    hasta = models.DateField(null=True, blank=True, help_text="Vacía si no hay fecha de término informada.")
+    que_hacer = models.CharField("qué toca hacer", max_length=300)
+    oficial = models.BooleanField(
+        "calendario del Ministerio", default=False, help_text="Desmarcada si es una etapa interna del colegio o la red.",
+    )
+
+    class Meta:
+        ordering = ["anio", "desde", "pk"]
+
+    def __str__(self):
+        return f"{self.nombre} · {self.anio}"
+
+    def clean(self):
+        if self.desde and self.hasta and self.hasta < self.desde:
+            raise ValidationError({"hasta": "No puede ser anterior al inicio."})
+
+    @property
+    def dias_restantes(self):
+        return (self.hasta - timezone.localdate()).days if self.hasta else None
+
+    @property
+    def dias_para_empezar(self):
+        return (self.desde - timezone.localdate()).days
+
+    @classmethod
+    def situacion(cls, anio):
+        """Las etapas en curso hoy y la próxima en empezar."""
+        hoy = timezone.localdate()
+        etapas = cls.objects.filter(anio=anio)
+        return {
+            "actuales": list(etapas.filter(desde__lte=hoy).filter(Q(hasta__isnull=True) | Q(hasta__gte=hoy))),
+            "proxima": etapas.filter(desde__gt=hoy).first(),
+        }
+
+
 class CursoQuerySet(models.QuerySet):
     def con_conteo(self):
         return self.annotate(**Registro.conteos("registros__"))

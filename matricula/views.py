@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 
 from . import permisos, planilla
 from .forms import GestionForm, RegistroForm, VacantesForm
-from .models import Descarga, Nivel, Registro
+from .models import Descarga, Etapa, Nivel, Registro
 
 # Situaciones del listado: las nóminas que pide el nivel central y las demás.
 SITUACIONES = {
@@ -109,12 +109,11 @@ def _por_nivel(alcance):
 
 @requiere(permisos.VER)
 def resumen(request):
+    """Lo importante del proceso y los motivos. El detalle va en tablas()."""
     alcance = _alcance(request, request.GET)
     registros = alcance["registros"]
-    cursos = list(alcance["cursos"].con_conteo())
     niveles = _por_nivel(alcance)
-    con_cupo = [c for c in cursos if c.ocupacion is not None]
-    informadas = [c.vacantes for c in cursos if c.vacantes is not None]
+    con_cupo = [c for c in alcance["cursos"].con_conteo() if c.ocupacion is not None]
 
     # Motivos: de los que ya eran estudiantes o de los asignados por SAE que no llegaron.
     grupo = "sae" if request.GET.get("grupo") == "sae" else "salidas"
@@ -127,31 +126,39 @@ def resumen(request):
     causas = motivos.order_by().values_list("causa").annotate(n=Count("pk"))
     nombres = dict(Registro.Causa.choices)
 
-    abiertos = registros.exclude(estado__in=Registro.ESTADOS_CERRADOS)
+    totales = {
+        cifra: sum(f[cifra] for f in niveles) for cifra in ("potenciales", "matriculados", "antiguos", "sae")
+    }
     return render(request, "matricula/resumen.html", {
         **alcance,
-        "cursos": cursos,
+        "etapas": Etapa.situacion(alcance["anio"]),
         "totales": {
-            **{
-                cifra: sum(f[cifra] for f in niveles)
-                for cifra in ("potenciales", "matriculados", "pendientes", "antiguos", "sae", "en_captacion")
-            },
+            **totales,
             "direccion": registros.filter(Registro.q_derivado()).count(),
             "vencidos": registros.filter(Registro.q_vencido()).count(),
-            "vacantes": sum(informadas) if informadas else None,
-            "sin_informar": len(cursos) - len(informadas),
-            "sin_consultas": abiertos.filter(gestiones=None).count(),
+            "vacantes": alcance["cursos"].aggregate(n=Sum("vacantes"))["n"],
+            "sin_consultas": registros.exclude(estado__in=Registro.ESTADOS_CERRADOS).filter(gestiones=None).count(),
         },
-        "niveles": niveles,
-        "clasificacion": [e.label for e in Registro.CLASIFICACION],
+        "avance": _porcentaje(totales["matriculados"], totales["potenciales"]),
         "ocupacion": _porcentaje(sum(c.matriculados for c in con_cupo), sum(c.cupo for c in con_cupo)),
-        "avance": _porcentaje(sum(f["matriculados"] for f in niveles), sum(f["potenciales"] for f in niveles)),
         "prioridades": sorted((f for f in niveles if f["pendientes"]), key=lambda f: -f["pendientes"])[:4],
         "salidas": _salidas_por_anio(alcance["registros_todos"]),
         "causas": _barras([(nombres.get(c, c), n) for c, n in causas]),
         "grupo": grupo,
         "destino": destino,
         "destinos": Registro.Destino.choices,
+    })
+
+
+@requiere(permisos.VER)
+def tablas(request):
+    alcance = _alcance(request, request.GET)
+    return render(request, "matricula/tablas.html", {
+        **alcance,
+        "cursos": alcance["cursos"].con_conteo(),
+        "niveles": _por_nivel(alcance),
+        "clasificacion": [e.label for e in Registro.CLASIFICACION],
+        "salidas": _salidas_por_anio(alcance["registros_todos"]),
     })
 
 
@@ -174,6 +181,7 @@ def registros_lista(request):
     registros = registros.order_by(F("ultima_consulta").asc(nulls_first=True), "estudiante")
     return render(request, "matricula/registros_lista.html", {
         **alcance,
+        "etapas": Etapa.situacion(alcance["anio"]),
         "registros": registros,
         "curso": curso,
         "situacion": situacion,
@@ -247,7 +255,7 @@ def vacantes(request, pk):
         curso.vacantes_usuario = request.user
         curso.save()
         messages.success(request, f"Se guardaron el cupo y las vacantes de {curso.nombre}.")
-        return redirect("matricula:resumen")
+        return redirect("matricula:tablas")
     return render(request, "matricula/vacantes.html", {"form": form, "curso": curso})
 
 

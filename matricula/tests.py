@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
 
-from .models import Colegio, Curso, Descarga, Gestion, Registro
+from .models import Colegio, Curso, Descarga, Etapa, Gestion, Registro
 from .permisos import asegurar_roles
 
 T, V, E = Registro.Tipo, Registro.Via, Registro.Estado
@@ -126,6 +126,8 @@ class AccesoTests(Base):
     def test_cada_quien_ve_solo_sus_colegios(self):
         self.client.force_login(self.encargado)
         self.assertNotContains(self.client.get(reverse("matricula:registros")), "Ajeno Cuatro")
+        cursos = self.client.get(reverse("matricula:tablas"), {"colegio": self.sur.pk}).context["cursos"]
+        self.assertEqual([c.colegio for c in cursos], [self.norte])
         # Pedir el otro colegio por la dirección tampoco lo muestra.
         self.assertNotContains(
             self.client.get(reverse("matricula:registros"), {"colegio": self.sur.pk}), "Ajeno Cuatro",
@@ -173,7 +175,7 @@ class AccesoTests(Base):
 
     def test_sin_permiso_no_entra(self):
         self.client.force_login(get_user_model().objects.create_user("otra", password="x"))
-        for ruta in ("resumen", "registros"):
+        for ruta in ("resumen", "registros", "tablas"):
             self.assertEqual(self.client.get(reverse(f"matricula:{ruta}")).status_code, 403)
         self.assertEqual(self.client.post(reverse("matricula:descargar")).status_code, 403)
         self.assertNotContains(self.client.get(reverse("inicio"), follow=True), "Registro y seguimiento")
@@ -192,7 +194,7 @@ class PantallasTests(Base):
     def test_resumen_cuenta_por_curso(self):
         self.anotar(self.sae, E.MATRICULADO)
         contexto = self.client.get(reverse("matricula:resumen")).context
-        curso = contexto["cursos"][0]
+        curso = self.client.get(reverse("matricula:tablas")).context["cursos"][0]
         self.assertEqual((curso.matriculados, curso.pendientes, curso.en_captacion), (1, 1, 1))
         self.assertEqual((contexto["totales"]["antiguos"], contexto["totales"]["sae"]), (1, 0))
         self.assertEqual(contexto["totales"]["sin_consultas"], 2)
@@ -202,7 +204,7 @@ class PantallasTests(Base):
         self.anotar(self.antiguo, E.RESERVA)
         self.anotar(self.sae, E.DESISTIO, destino="otro_colegio", causa="distancia")
         self.anotar(self.interesado, E.MATRICULADO)
-        fila, = self.client.get(reverse("matricula:resumen")).context["niveles"]
+        fila, = self.client.get(reverse("matricula:tablas")).context["niveles"]
         cifras = {c: fila[c] for c in ("potenciales", "matriculados", "pendientes", "no_siguen", "avance", "diferencia")}
         self.assertEqual(cifras, {
             "potenciales": 3, "matriculados": 1, "pendientes": 1, "no_siguen": 1, "avance": 33, "diferencia": -4,
@@ -236,7 +238,7 @@ class PantallasTests(Base):
         self.assertEqual([s["total"] for s in self.client.get(url).context["salidas"]], [1])
 
     def test_parametros_invalidos_no_rompen(self):
-        for ruta in ("resumen", "registros"):
+        for ruta in ("resumen", "registros", "tablas"):
             basura = {"anio": "x", "colegio": "²", "curso": "9" * 30, "situacion": "x", "destino": "x"}
             self.assertEqual(self.client.get(reverse(f"matricula:{ruta}"), basura).status_code, 200)
 
@@ -271,8 +273,44 @@ class PantallasTests(Base):
         self.curso.refresh_from_db()
         self.assertEqual((self.curso.vacantes, self.curso.vacantes_fecha), (0, timezone.localdate()))
         self.anotar(self.sae, E.MATRICULADO)
-        curso, = self.client.get(reverse("matricula:resumen")).context["cursos"]
+        curso, = self.client.get(reverse("matricula:tablas")).context["cursos"]
         self.assertEqual((curso.cupo, curso.ocupacion), (2, 50))
+
+
+class EtapaTests(Base):
+    def etapa(self, nombre, desde, hasta, anio=2027):
+        hoy = timezone.localdate()
+        return Etapa.objects.create(
+            anio=anio, nombre=nombre, desde=hoy + timedelta(days=desde), que_hacer=f"Hacer {nombre}",
+            hasta=None if hasta is None else hoy + timedelta(days=hasta),
+        )
+
+    def test_muestra_las_etapas_en_curso_y_la_proxima(self):
+        self.etapa("Terminada", -9, -1)
+        self.etapa("Termina ahora", -5, 0)
+        self.etapa("Abierta", -3, None)
+        self.etapa("Lejana", 20, 30)
+        self.etapa("Cercana", 1, 5)
+        self.etapa("De otro año", 0, 5, anio=2026)
+        situacion = Etapa.situacion(2027)
+        self.assertEqual([e.nombre for e in situacion["actuales"]], ["Termina ahora", "Abierta"])
+        self.assertEqual(situacion["proxima"].nombre, "Cercana")
+        self.client.force_login(self.encargado)
+        for ruta in ("resumen", "registros"):
+            respuesta = self.client.get(reverse(f"matricula:{ruta}"))
+            for texto in ("Termina hoy", "sin fecha de término", "Hacer Abierta", "mañana"):
+                self.assertContains(respuesta, texto)
+
+    def test_entre_etapas_y_sin_calendario(self):
+        self.client.force_login(self.encargado)
+        url = reverse("matricula:resumen")
+        self.assertNotContains(self.client.get(url), "En qué etapa estamos")
+        self.etapa("Futura", 4, 5)
+        self.assertContains(self.client.get(url), "Hoy no hay una etapa en curso")
+
+    def test_no_termina_antes_de_empezar(self):
+        with self.assertRaises(ValidationError):
+            self.etapa("Al revés", 5, 1).full_clean()
 
 
 class PlanillaTests(Base):

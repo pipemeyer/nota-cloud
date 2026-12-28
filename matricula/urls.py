@@ -6,6 +6,7 @@ app_name = "matricula"
 
 urlpatterns = [
     path("", views.resumen, name="resumen"),
+    path("tablas/", views.tablas, name="tablas"),
     path("registros/", views.registros_lista, name="registros"),
     path("registros/nuevo/", views.registro_nuevo, name="registro_nuevo"),
     path("registros/<int:pk>/", views.registro_detalle, name="registro_detalle"),

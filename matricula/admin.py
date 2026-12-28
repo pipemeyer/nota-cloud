@@ -3,7 +3,7 @@ ahí no se aplica el límite por colegio ni queda el historial de gestiones."""
 
 from django.contrib import admin
 
-from .models import Colegio, Curso, Descarga
+from .models import Colegio, Curso, Descarga, Etapa
 
 
 @admin.register(Colegio)
@@ -16,6 +16,12 @@ class CursoAdmin(admin.ModelAdmin):
     list_display = ["nombre", "anio", "colegio"]
     list_filter = ["colegio", "anio"]
     fields = ["colegio", "anio", "nivel", "letra", "cupo", "matricula_total"]
+
+
+@admin.register(Etapa)
+class EtapaAdmin(admin.ModelAdmin):
+    list_display = ["nombre", "anio", "desde", "hasta", "oficial"]
+    list_filter = ["anio"]
 
 
 @admin.register(Descarga)
