@@ -82,7 +82,7 @@ var MODULOS = [
       filas:[
         {funcion:"Director", celdas:["Matrícula, admisión y seguimiento","Solo si está autorizado","Su colegio"]},
         {funcion:"Encargado de admisión", celdas:["Familias interesadas, cupos e ingresos nuevos","Sin acceso a importes","Cursos asignados"]},
-        {funcion:"Encargado de matrícula", celdas:["Renovaciones, fichas, firmas y retiros","Sin acceso a importes","Cursos asignados"]},
+        {funcion:"Encargado de matrícula", celdas:["Renovaciones, fichas, firmas, retiros y seguimiento de las familias","Sin acceso a importes","Cursos asignados"]},
         {funcion:"Comisión de becas", celdas:["Antecedentes y resolución de becas","Solo beneficio y datos pertinentes","Convocatoria asignada"]},
         {funcion:"Recaudación / administración", celdas:["Aranceles, pagos, recibos y convenios","Consulta y operación autorizadas","Colegio asignado"]},
         {funcion:"Profesor / UTP", celdas:["Cursos, asistencia y cierre académico","Sin acceso financiero","Cursos a su cargo"]},
@@ -90,11 +90,23 @@ var MODULOS = [
       ]
     },
     debe:[
+      "Aviso de etapa: en qué parte del proceso de admisión estamos, qué toca hacer y cuál es la próxima fecha, según el calendario oficial y la zona del colegio.",
+      "Red de colegios: el nivel central ve los 10 colegios comparados y puede entrar a cada uno. Cada colegio ve solo lo suyo.",
+      "Resumen primero: la pantalla principal muestra la etapa y lo importante; cada tarjeta abre la tabla completa.",
       "Panel de Matrícula: matrícula vigente, capacidad y cupos informados al Mineduc, proyección con los estudiantes antiguos, becas de libre disposición, retirados por curso, cursos informados, ingresos proyectados sin las becas y morosidad a la fecha de consulta.",
       "Filtro por año: cambia todos los indicadores de Matrícula y Admisión al período elegido.",
       "Montos según el perfil: ingresos y morosidad aparecen solo con permiso financiero.",
       "Panel de Admisión: cupos informados y matriculados, y estudiantes nuevos por SAE y por otras vías. Sin importes.",
       "Admisión: formulario web propio con aviso de privacidad, bandeja del encargado e importación de los resultados del SAE.",
+      "Estado de matrícula por nivel y curso: cupos informados, matriculados, pendientes, vacantes y porcentaje ocupado, con descarga para Excel. Es la información que hoy se pide a los colegios en una planilla.",
+      "Nóminas de pendientes: antiguos sin renovar y asignados por SAE sin formalizar, con el contacto del apoderado, las gestiones realizadas y el motivo de no matrícula.",
+      "Registro de captación: una fila por estudiante, nuevo o de continuidad, con contacto, curso, origen, estado y próxima acción. Registrar el interés no asigna un cupo ni reemplaza la postulación en el SAE.",
+      "Seguimiento: cada gestión queda con fecha, responsable, medio, lo conversado, el resultado, la próxima acción y su fecha de cumplimiento. El registro muestra la fecha de la última consulta. Si el estudiante se va, se anota el destino (otro colegio o exámenes libres) y la causa.",
+      "Derivaciones al director: indecisión después del segundo contacto, casos borde con acceso restringido y cambios de colegio por fuerza mayor.",
+      "Regla de conteo: una reserva sigue pendiente. La matrícula efectiva exige fecha y respaldo, y el cierre sin matrícula lo valida el director.",
+      "Reporte diario al director y al nivel central, con metas semanales por nivel.",
+      "Entrega de verano: los pendientes pasan al nivel central con su historial, y en marzo el colegio los recibe y reasigna.",
+      "Gráficos de salidas: cuántos estudiantes se van cada año, a dónde y por qué, separando a quienes no renovaron de quienes se retiraron durante el año.",
       "Matrícula: renovación de estudiantes antiguos y formalización de nuevos y antiguos, con actualización de antecedentes y firma de documentos.",
       "Movimientos de matrícula: incorporaciones y retiros, con fecha y respaldo.",
       "Ficha única del estudiante con los 24 campos de SIGE y expediente con documentos firmados (ficha, PEI, RICE, autorizaciones y pagaré si aplica).",
@@ -112,6 +124,13 @@ var MODULOS = [
     pendientes:[
       "Confirmar dos roles que la propuesta no menciona.",
       "Renovación de antiguos: la propuesta la muestra en Admisión y aquí quedó en Matrícula. Confirmar dónde y cómo se gestiona.",
+      "Red de colegios: confirmar los 10 colegios, la zona de cada uno para el calendario y quién ve la red completa.",
+      "Registro de captación: confirmar los estados, los orígenes, los motivos de no matrícula y quién sigue a cada familia. La propuesta de monitoreo dice admisión y profesor jefe; también se planteó el encargado de matrícula.",
+      "Cupo por curso: se usan 45 estudiantes como aproximación. Cargar el cupo real de cada curso.",
+      "Vacantes: aquí son los cupos menos los matriculados. El asignado por SAE que no se matricula en el plazo pierde su vacante; confirmar qué pasa con los antiguos sin renovar.",
+      "Etapas del proceso: fijar las fechas internas de la entrega de verano y del retorno en marzo, y quién carga el calendario oficial cada año.",
+      "Contacto de los apoderados: definir quién lo ve y quién puede descargar las nóminas.",
+      "Salidas: acordar la lista de destinos y causas, y desde cuántos casos se muestra, para no identificar a un estudiante cuando son muy pocos.",
       "Formulario web: precisar cómo llega cada contacto a la plataforma y qué hace ahí el encargado de admisión.",
       "Conciliar nóminas: aclarar qué información se compara y para qué.",
       "Movimientos: definir qué otras modificaciones se registran, además de incorporaciones y retiros.",
@@ -252,19 +271,150 @@ var MODULOS = [
 var PANEL_MATRICULA = {
   inicial:"2026",
   anios:{
-    "2025":{cerrado:true, renovacionCerrada:true, vigente:838, capacidad:1000, cupos:940, proyeccion:821, becados:58, montoBecas:32625000, arancel:750000,
-      cursosInformados:30, morosidad:6200000, saeAsignados:66, saeMatriculados:55, otrasVias:14, porRenovar:812, renovados:790,
+    "2025":{cerrado:true, renovacionCerrada:true, vigente:838, capacidad:990, cupos:940, proyeccion:821, becados:58, montoBecas:32625000, arancel:750000,
+      cursosInformados:22, morosidad:6200000, saeAsignados:66, saeMatriculados:55, otrasVias:14, porRenovar:812, renovados:790,
       docsGenerados:859, docsFirmados:859,
       retiros:[["2° básico B",3],["5° básico A",4],["8° básico B",4],["I medio B",6],["III medio A",4]]},
-    "2026":{renovacionCerrada:true, vigente:850, capacidad:1000, cupos:950, proyeccion:832, becados:64, montoBecas:37440000, arancel:780000,
-      cursosInformados:30, morosidad:18400000, saeAsignados:70, saeMatriculados:58, otrasVias:14, porRenovar:821, renovados:796,
+    "2026":{renovacionCerrada:true, vigente:850, capacidad:990, cupos:950, proyeccion:832, becados:64, montoBecas:37440000, arancel:780000,
+      cursosInformados:22, morosidad:18400000, saeAsignados:70, saeMatriculados:58, otrasVias:14, porRenovar:821, renovados:796,
       docsGenerados:868, docsFirmados:868,
       retiros:[["1° básico A",3],["4° básico B",2],["7° básico A",4],["I medio A",5],["II medio B",3],["III medio A",1]]},
-    "2027":{vigente:866, capacidad:1000, cupos:960, proyeccion:null, becados:61, montoBecas:36600000, arancel:800000,
+    "2027":{vigente:866, capacidad:990, cupos:990, proyeccion:null, becados:61, montoBecas:36600000, arancel:800000,
       cursosInformados:null, morosidad:0, saeAsignados:80, saeMatriculados:64, otrasVias:16, porRenovar:832, renovados:786,
       docsGenerados:940, docsFirmados:866,
       retiros:[]}
   }
+};
+
+// Calendario oficial de admisión 2027: Resolución exenta 1.210 de Mineduc (Diario Oficial, 19 de marzo de 2026).
+// Las fechas son reales y cambian cada año. Si varían por zona, desde y hasta traen una fecha por zona.
+// orden: cuál se muestra primero cuando hay varias etapas en curso. Sin hasta = el calendario no fija un día de término.
+var PROCESO = {
+  anio:"2027",
+  vigente:"2027-11-30", // desde aquí hay que cargar el calendario 2028
+  fuente:"https://www.diariooficial.interior.gob.cl/publicaciones/2026/03/19/44404/01/2781429.pdf",
+  inicial:"sur",
+  zonas:{
+    norte:"Arica y Parinacota a Valparaíso",
+    rm:"Región Metropolitana",
+    sur:"O'Higgins a Los Lagos",
+    austral:"Aysén y Magallanes"
+  },
+  etapas:[
+    {nombre:"Reporte de cupos", desde:"2026-05-04", hasta:"2026-06-11", orden:2, hacer:"Informar a Mineduc los cupos por nivel del año siguiente."},
+    {nombre:"Postulación principal", desde:"2026-08-04", hasta:"2026-08-27", orden:2, hacer:"Difundir el colegio y orientar a las familias para que postulen en el SAE."},
+    {nombre:"Resultados y respuesta de las familias", desde:"2026-10-15", hasta:"2026-10-21", orden:2, hacer:"Contactar a los asignados para que acepten su vacante a tiempo."},
+    {nombre:"Resultados de listas de espera", desde:"2026-10-28", hasta:"2026-10-29", orden:2, hacer:"Contactar a quienes obtuvieron vacante desde la lista de espera."},
+    {nombre:"Postulación complementaria", desde:"2026-11-10", hasta:"2026-11-17", orden:2, hacer:"Avisar a las familias sin colegio que pueden postular a los cupos que quedan."},
+    {nombre:"Resultados complementarios", desde:"2026-12-01", hasta:"2026-12-03", orden:2, hacer:"Recibir la lista de asignados y preparar la matrícula."},
+    {nombre:"Matrícula de antiguos y asignados por SAE", desde:"2026-12-09", hasta:{norte:"2026-12-22", rm:"2026-12-22", sur:"2026-12-22", austral:"2026-12-29"}, orden:1,
+      hacer:"Matricular a los antiguos y a los asignados, y registrar la prematrícula en SIGE. El asignado que no se matricula en el plazo pierde su vacante."},
+    {nombre:"Anótate en la Lista: repitentes", desde:"2026-12-09", hasta:"2026-12-10", orden:2, hacer:"Recibir a los repitentes que pidieron vacante."},
+    {nombre:"Anótate en la Lista: estudiantes sin asignación", desde:"2026-12-11", hasta:{norte:"2026-12-13", rm:"2026-12-17", sur:"2026-12-15", austral:"2026-12-15"}, orden:2,
+      hacer:"Recibir a los estudiantes sin asignación que pidieron vacante."},
+    {nombre:"Anótate en la Lista: público general", desde:{norte:"2026-12-14", rm:"2026-12-18", sur:"2026-12-16", austral:"2026-12-16"}, orden:2,
+      hacer:"Llenar las vacantes con quienes se anotan. La familia tiene 2 días hábiles para responder, así que conviene llamarla. A los asignados que no se matricularon, invitarlos a anotarse."},
+    {nombre:"Solicitud de reducción de cupos", desde:"2026-12-21", hasta:"2027-01-29", orden:3, hacer:"Decidir con el director si se pide reducir cupos."}
+  ],
+  internas:[
+    {nombre:"Entrega de la cartera de verano al nivel central", cuando:"Antes de las vacaciones"},
+    {nombre:"Retorno y reasignación de los casos pendientes", cuando:"Comienzos de marzo"}
+  ]
+};
+
+// Etiquetas del estado de matrícula. Las cifras por colegio están en datos-red.js.
+var ESTADO_MATRICULA = {
+  anio:"2027",
+  cupo:45, // cupo aproximado por curso
+  situaciones:["En contacto","Acuerdo de reserva","Indecisión","Caso borde","Cambio por fuerza mayor"],
+  motivos:["Sin respuesta de la familia","Faltan documentos","Espera cupo en otro colegio","Razones económicas","Sin motivo informado"]
+};
+
+// Registro de captación: personas ficticias. Cada tipo tiene sus propios orígenes y estados.
+// logrado: estado que cuenta como matrícula formalizada en el resumen.
+// cerrados: estados sin gestión pendiente. perdido: estado que pide destino y causa.
+// colegio: posición en RED. plazo: fecha de cumplimiento de la próxima acción. folio: respaldo de la matrícula efectiva.
+// seguimiento: gestiones con la familia, de lo más reciente a lo más antiguo.
+var CAPTACION = {
+  anio:"2027",
+  equipo:["Encargado de admisión","Encargado de matrícula","Profesor jefe","Director"],
+  // Situaciones que pasan al director y lo que debe decidir. La indecisión pasa después del segundo contacto.
+  derivaciones:{
+    "Indecisión":"Llamado o entrevista, y fecha de cumplimiento",
+    "Caso borde":"Definir solución, responsable y plazo",
+    "Cambio por fuerza mayor":"Validar el cierre y su efecto en el nivel"
+  },
+  etapas:[
+    {paso:"Priorizar niveles y metas", rol:"Director", nota:"Revisa el avance y la planilla por nivel."},
+    {paso:"Contactar y registrar", rol:"Admisión y profesor jefe", nota:"Continuidad y SAE por separado, con cada gestión anotada."},
+    {paso:"Resolver derivaciones", rol:"Director", nota:"Decide al día hábil siguiente. Los casos borde se derivan el mismo día."},
+    {paso:"Formalizar y controlar", rol:"Admisión y director", nota:"Matrícula con respaldo, reporte diario y metas semanales por nivel."},
+    {paso:"Entregar la cartera de verano", rol:"Colegio y nivel central", nota:"Antes de vacaciones, los pendientes pasan al nivel central con su historial."},
+    {paso:"Retomar en marzo", rol:"Nivel central y colegio", nota:"El colegio recibe las novedades de enero y febrero y reasigna los casos."}
+  ],
+  medios:["Teléfono","Entrevista","Correo","Visita al colegio"],
+  cursos:["Prekínder","Kínder","1° básico","2° básico","3° básico","4° básico","5° básico","6° básico","7° básico","8° básico","I medio","II medio","III medio","IV medio"],
+  tipos:{
+    nuevo:{nombre:"Nuevo", plural:"Nuevos", logrado:"Matriculado", perdido:"Desistió", cerrados:["Matriculado","Desistió"],
+      origenes:["Formulario web","Redes sociales","Puertas abiertas","Recomendación","Asignación SAE","Anótate en la Lista"],
+      estados:["Interesado","Contactado","Visita agendada","Orientado al SAE","Acuerdo de reserva","Indecisión","Cambio por fuerza mayor","Matriculado","Desistió"]},
+    continuidad:{nombre:"Continuidad", plural:"Continuidad", logrado:"Renovado", perdido:"No continúa", cerrados:["Renovado","No continúa"],
+      origenes:["Nómina de vigentes"],
+      estados:["Por contactar","Contactado","Acuerdo de reserva","Indecisión","Caso borde","Cambio por fuerza mayor","Renovado","No continúa"]}
+  },
+  // Por qué la familia aún no concreta la matrícula, mientras sigue en gestión.
+  motivos:ESTADO_MATRICULA.motivos,
+  registros:[
+    {tipo:"nuevo", colegio:0, estudiante:"Emilia Rojas", rut:"99.000.101-4", apoderado:"Carolina Rojas", telefono:"9 0000 0101", correo:"apoderado1@example.org", curso:"4° básico", origen:"Formulario web", estado:"Interesado", accion:"Llamar para orientar", responsable:"Encargado de admisión", plazo:"2026-12-29"},
+    {tipo:"nuevo", colegio:0, estudiante:"Martín Pérez", rut:"99.000.102-2", apoderado:"Javier Pérez", telefono:"9 0000 0102", correo:"apoderado2@example.org", curso:"1° básico", origen:"Asignación SAE", estado:"Acuerdo de reserva", accion:"Pedir certificado de nacimiento", motivo:"Faltan documentos", responsable:"Encargado de admisión", plazo:"2026-12-30",
+      seguimiento:[
+        {fecha:"2026-12-21", autor:"Encargado de admisión", medio:"Correo", nota:"Reserva acordada. Se envió la lista de documentos que faltan.", estado:"Acuerdo de reserva"}
+      ]},
+    {tipo:"nuevo", colegio:0, estudiante:"Agustina Pino", rut:"99.000.103-0", apoderado:"Laura Pino", telefono:"9 0000 0103", correo:"apoderado3@example.org", curso:"7° básico", origen:"Asignación SAE", estado:"Indecisión", accion:"Entrevista con Dirección", motivo:"Espera cupo en otro colegio", responsable:"Director", plazo:"2026-12-29",
+      seguimiento:[
+        {fecha:"2026-12-23", autor:"Encargado de admisión", medio:"Teléfono", nota:"Sigue esperando respuesta de otro colegio. Segundo contacto sin decisión.", estado:"Indecisión"},
+        {fecha:"2026-12-18", autor:"Encargado de admisión", medio:"Teléfono", nota:"La familia espera respuesta de otro colegio antes de decidir.", estado:"Contactado"}
+      ]},
+    {tipo:"nuevo", colegio:1, estudiante:"Matías Vera", rut:"99.000.104-9", apoderado:"Pedro Vera", telefono:"9 0000 0104", correo:"apoderado4@example.org", curso:"2° básico", origen:"Anótate en la Lista", estado:"Interesado", accion:"Avisar si hay vacante", responsable:"Encargado de admisión", plazo:"2027-01-04"},
+    {tipo:"nuevo", colegio:1, estudiante:"Antonia Muñoz", rut:"99.000.105-7", apoderado:"Daniela Muñoz", telefono:"9 0000 0105", correo:"apoderado5@example.org", curso:"I medio", origen:"Puertas abiertas", estado:"Visita agendada", accion:"Recibir a la familia", responsable:"Encargado de admisión", plazo:"2026-12-30",
+      seguimiento:[
+        {fecha:"2026-12-22", autor:"Encargado de admisión", medio:"Teléfono", nota:"La familia quiere conocer el colegio. Se agenda visita.", estado:"Visita agendada"}
+      ]},
+    {tipo:"nuevo", colegio:0, estudiante:"Tomás Vidal", rut:"99.000.106-5", apoderado:"Paula Vidal", telefono:"9 0000 0106", correo:"apoderado6@example.org", curso:"Kínder", origen:"Asignación SAE", estado:"Matriculado", folio:"MAT-2027-0006",
+      seguimiento:[
+        {fecha:"2026-12-17", autor:"Encargado de admisión", medio:"Visita al colegio", nota:"Entregó los documentos y firmó la matrícula.", estado:"Matriculado"}
+      ]},
+    {tipo:"continuidad", colegio:2, estudiante:"Sofía Lagos", rut:"99.000.107-3", apoderado:"Andrés Lagos", telefono:"9 0000 0107", correo:"apoderado7@example.org", curso:"5° básico", origen:"Nómina de vigentes", estado:"Renovado", folio:"MAT-2027-0007",
+      seguimiento:[
+        {fecha:"2026-12-14", autor:"Encargado de matrícula", medio:"Correo", nota:"Confirma que continúa y firma la renovación.", estado:"Renovado"}
+      ]},
+    {tipo:"continuidad", colegio:0, estudiante:"Lucas González", rut:"99.000.108-1", apoderado:"Marta González", telefono:"9 0000 0108", correo:"apoderado8@example.org", curso:"7° básico", origen:"Nómina de vigentes", estado:"Indecisión", accion:"Agendar entrevista", motivo:"Razones económicas", responsable:"Encargado de matrícula", plazo:"2026-12-29",
+      seguimiento:[
+        {fecha:"2026-12-18", autor:"Profesor jefe", medio:"Teléfono", nota:"El apoderado pide conversar sobre el arancel antes de decidir.", estado:"Indecisión"}
+      ]},
+    {tipo:"continuidad", colegio:3, estudiante:"Isidora Fuentes", rut:"99.000.109-K", apoderado:"Rodrigo Fuentes", telefono:"9 0000 0109", correo:"apoderado9@example.org", curso:"II medio", origen:"Nómina de vigentes", estado:"Por contactar", accion:"Primer llamado", responsable:"Profesor jefe", plazo:"2026-12-29"},
+    {tipo:"continuidad", colegio:0, estudiante:"Joaquín Silva", rut:"99.000.110-3", apoderado:"Rosa Silva", telefono:"9 0000 0110", correo:"apoderado10@example.org", curso:"6° básico", origen:"Nómina de vigentes", estado:"Caso borde", accion:"Definir solución y plazo", responsable:"Director", plazo:"2026-12-28",
+      seguimiento:[
+        {fecha:"2026-12-22", autor:"Encargado de matrícula", medio:"Entrevista", nota:"Situación familiar que requiere una decisión de Dirección.", estado:"Caso borde"}
+      ]},
+    {tipo:"continuidad", colegio:1, estudiante:"Benjamín Mora", rut:"99.000.111-1", apoderado:"Elena Mora", telefono:"9 0000 0111", correo:"apoderado11@example.org", curso:"3° básico", origen:"Nómina de vigentes", estado:"Cambio por fuerza mayor", accion:"Validar el cierre", destino:"Otro colegio", causa:"Cambio de domicilio", responsable:"Director", plazo:"2026-12-29",
+      seguimiento:[
+        {fecha:"2026-12-22", autor:"Encargado de matrícula", medio:"Entrevista", nota:"La familia confirma que se muda y ya tiene cupo en otro colegio.", estado:"Cambio por fuerza mayor"},
+        {fecha:"2026-12-02", autor:"Profesor jefe", medio:"Teléfono", nota:"La apoderada cuenta que evalúan cambiarse de comuna.", estado:"Contactado"}
+      ]},
+    {tipo:"continuidad", colegio:4, estudiante:"Josefa Araya", rut:"99.000.112-K", apoderado:"Miguel Araya", telefono:"9 0000 0112", correo:"apoderado12@example.org", curso:"III medio", origen:"Nómina de vigentes", estado:"No continúa", destino:"Exámenes libres", causa:"Necesita otra modalidad de estudio",
+      seguimiento:[
+        {fecha:"2026-12-11", autor:"Director", medio:"Entrevista", nota:"Se valida el cierre con la familia.", estado:"No continúa"},
+        {fecha:"2026-12-10", autor:"Encargado de matrícula", medio:"Entrevista", nota:"Rendirá exámenes libres porque sus horarios de entrenamiento no calzan con la jornada.", estado:"Indecisión"}
+      ]}
+  ]
+};
+
+// Etiquetas de las salidas. Las cifras por colegio están en datos-red.js.
+var SALIDAS = {
+  inicial:"2026",
+  destinos:["Otro colegio","Exámenes libres","Sin destino informado"],
+  causas:["Cambio de domicilio","Busca otro proyecto educativo","Razones económicas","Distancia o transporte","Convivencia escolar","Necesita otra modalidad de estudio","Sin causa informada"]
 };
 
 var EN_ESTRUCTURACION = [
