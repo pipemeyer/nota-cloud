@@ -567,8 +567,10 @@ function pasoYMotivo(r){
 function contacto(r){ return [r.telefono, r.correo].filter(Boolean).join(" · ") || "Sin contacto"; }
 
 // Está en la bandeja del director mientras la última gestión no sea suya.
+// Un cambio por fuerza mayor sigue ahí hasta que se cierra o cambia de estado.
 function derivado(r){
   var notas = r.seguimiento || [];
+  if(r.estado === "Cambio por fuerza mayor") return true;
   if(!CAPTACION.derivaciones[r.estado] || (notas.length && notas[0].autor === "Director")) return false;
   return r.estado !== "Indecisión" || notas.length > 1;
 }
@@ -765,7 +767,8 @@ function abrirSeguimiento(i, alGuardar, director){
     };
     if(!nota) return error("Escribe qué se conversó.", campos.nota);
     if(estado === tipo.logrado && !campos.folio.value.trim()) return error("La matrícula efectiva necesita un folio de respaldo.", campos.folio);
-    if(estado === tipo.perdido && campos.autor.value !== "Director") return error("El cierre sin matrícula lo valida el director. Usa «Cambio por fuerza mayor» o «Indecisión» para derivarlo.", campos.estado);
+    // En la maqueta no hay cuentas: el cierre solo se acepta desde la bandeja del director. En la app real lo controla el servidor.
+    if(estado === tipo.perdido && !(director && campos.autor.value === "Director")) return error("El cierre sin matrícula lo valida el director desde «Derivaciones al director». Usa «Cambio por fuerza mayor» para derivarlo.", campos.estado);
     r.estado = estado;
     if(estado === tipo.perdido){
       r.destino = campos.destino.value;
