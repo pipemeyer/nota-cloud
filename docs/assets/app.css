@@ -74,11 +74,11 @@ thead tr:last-child th{border-bottom:0.5px solid var(--line)}
 .dato ul{font-size:14px}
 .solo-lector{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .captacion tbody th .muted{display:block;font-weight:400}
-.captacion select,.agregar select,.agregar input{display:block;font:inherit;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--muted);border-radius:8px;background:var(--card);color:var(--text)}
-.captacion select{font-size:14px;min-width:165px}
+.captacion select,.agregar select,.agregar input,.agregar textarea{display:block;font:inherit;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--muted);border-radius:8px;background:var(--card);color:var(--text)}
+.captacion select{font-size:14px;min-width:162px;padding-left:8px;padding-right:4px}
 .agregar{margin-top:12px}
 .agregar summary{color:var(--accent);cursor:pointer;padding:10px 0}
-.agregar select,.agregar input{margin:3px 0 0}
+.agregar select,.agregar input,.agregar textarea{margin:3px 0 0}
 .campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:4px 0 14px}
 .agregar button{min-height:44px}
 .panel{--serie-1:#2a78d6;--serie-2:#eb6834}
@@ -102,3 +102,18 @@ thead tr:last-child th{border-bottom:0.5px solid var(--line)}
 .barra{height:14px;border-radius:0 4px 4px 0}
 .graficos [data-dato]:hover::after{content:attr(data-dato);position:absolute;z-index:1;bottom:100%;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
 .barras [data-dato]:hover::after{bottom:auto;top:2px;left:auto;right:0;transform:none}
+.captacion th,.captacion td{padding-left:8px;padding-right:8px}
+.captacion button{min-height:44px;padding:7px 10px;font-size:14px;white-space:nowrap;justify-self:start}
+@media (max-width:700px){.captacion tbody th,.captacion td{padding-left:0;padding-right:0}}
+dialog.panel{color-scheme:light dark;background:var(--bg);color:var(--text);width:min(620px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;margin:auto}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+[hidden]{display:none!important}
+.notas{list-style:none;padding:0;margin:12px 0}
+.notas li{background:var(--card);border:0.5px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px;font-size:14px}
+.notas span{display:block}
+.ancho{grid-column:1/-1}
+p.ancho{margin:-6px 0 0}
+.agregar h3{margin-bottom:10px}
+.acciones{display:flex;gap:10px}
+.ultima{display:block;margin-bottom:4px;white-space:nowrap}
+@media (max-width:700px){.captacion td button{grid-column:2}}
