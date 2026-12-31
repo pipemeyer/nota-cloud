@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block titulo %}Reporte de seguimiento{% endblock %}
+{% block contenido %}
+<h1>Reporte de seguimiento{% if colegio %} · {{ colegio }}{% elif colegios|length > 1 %} · Toda la red{% endif %}</h1>
+<p class="bajada">Todo lo que se hizo con cada estudiante o prospecto entre el {{ desde|date:"j b Y" }} y el {{ hasta|date:"j b Y" }}. Se actualiza con cada gestión que se anota.</p>
+
+<form class="filtros" method="get">
+  {% include "matricula/_alcance.html" %}
+  <label>Desde<br><input type="date" name="desde" value="{{ desde|date:'Y-m-d' }}"></label>
+  <label>Hasta<br><input type="date" name="hasta" value="{{ hasta|date:'Y-m-d' }}"></label>
+  <label>Mostrar<br><select name="mostrar"><option value="">Con gestiones en el período</option><option value="sin"{% if sin_gestion %} selected{% endif %}>Abiertos sin ninguna gestión</option></select></label>
+  <button type="submit">Filtrar</button>
+</form>
+
+<div class="tarjetas">
+  <div class="tarjeta"><b>{{ total }}</b><span>gestiones anotadas</span></div>
+  <div class="tarjeta"><b>{{ trabajados }}</b><span>estudiantes o prospectos trabajados</span></div>
+  <div class="tarjeta"><b>{{ logradas }}</b><span>matrículas o renovaciones logradas</span></div>
+  <div class="tarjeta"><b>{{ sin_respuesta }}</b><span>llamados sin respuesta</span></div>
+</div>
+<div class="graficos">
+  <div><h3 id="r-resultado">En qué quedaron las gestiones</h3>{% include "matricula/_barras.html" with filas=por_resultado titulo="r-resultado" vacio="Sin gestiones en el período." %}</div>
+  <div><h3 id="r-persona">Quién las anotó</h3>{% include "matricula/_barras.html" with filas=por_persona titulo="r-persona" vacio="Sin gestiones en el período." %}</div>
+</div>
+
+<h2>{% if sin_gestion %}Casos abiertos sin gestiones en el período{% else %}Qué se hizo con cada uno{% endif %} ({{ pagina.paginator.count }})</h2>
+{% if perms.matricula.exportar_registro %}
+<form method="post" action="{% url 'matricula:reporte_descargar' %}">{% csrf_token %}
+  <input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="colegio" value="{{ colegio.pk|default:'' }}">
+  <input type="hidden" name="desde" value="{{ desde|date:'Y-m-d' }}"><input type="hidden" name="hasta" value="{{ hasta|date:'Y-m-d' }}"><input type="hidden" name="mostrar" value="{% if sin_gestion %}sin{% endif %}">
+  <button type="submit">Descargar en Excel</button> <span class="muted">Queda registrado quién lo descarga.</span>
+</form>
+{% endif %}
+<ul class="casos reporte">
+{% for r, gestiones in casos %}
+  <li class="con-alerta {{ r.alerta }}">
+    <div><a href="{{ r.get_absolute_url }}"><strong>{{ r.estudiante }}</strong></a>
+      <span class="muted">{{ r.curso.nombre }}{% if not colegio and colegios|length > 1 %} · {{ r.curso.colegio }}{% endif %} · {{ r.get_via_display }}</span>
+      {% include "matricula/_estado.html" %}</div>
+    <div>{% if gestiones %}<ol class="linea">{% for g, lee in gestiones %}<li><strong>{{ g.fecha|date:"j b" }}</strong> · {{ g.get_medio_display }} · {{ g.get_estado_display }}{% if g.detalle %} · {{ g.detalle }}{% endif %}
+        <span class="muted">{% if lee %}{{ g.nota }}{% else %}Antecedente restringido{% endif %} ({{ g.usuario.get_username }})</span></li>{% endfor %}</ol>
+      {% else %}<span class="gris">{% if r.ultima_consulta %}Última gestión: {{ r.ultima_consulta|date:"j b Y" }}{% else %}Nadie lo ha contactado{% endif %}</span>{% endif %}</div>
+    <div>{% if r.se_fue %}<span>{{ r.get_destino_display }}: {{ r.get_causa_display|lower }}</span>{% elif r.esta_cerrado %}<span class="muted">Proceso terminado</span>{% else %}<span>{% if r.estado == "cierre_solicitado" %}Dirección valida el cierre{% else %}{{ r.proxima_accion|default:"Primer contacto" }}{% endif %}{% if r.compromiso %} · {{ r.compromiso|date:"j b" }}{% endif %}</span><span class="muted">{{ r.get_responsable_display }}</span>{% endif %}</div>
+  </li>
+{% empty %}<li><p>{% if sin_gestion %}Todos los casos abiertos tienen gestiones en el período.{% else %}No hay gestiones en el período.{% endif %}</p></li>{% endfor %}
+</ul>
+{% include "matricula/_paginas.html" %}
+{% endblock %}

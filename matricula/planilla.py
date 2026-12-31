@@ -45,6 +45,41 @@ def _nomina(registros):
         ]
 
 
+def crear_reporte(registros, gestiones):
+    """Lo que se hizo con cada estudiante en un período. Sin datos de contacto: es para informar, no para llamar."""
+    registros = list(registros)
+    por_registro = {}
+    for g in gestiones.select_related("usuario").order_by("fecha", "pk"):
+        por_registro.setdefault(g.registro_id, []).append(g)
+    persona = [("Colegio", 26), ("Curso", 14), ("Estudiante", 28), ("RUT o IPE", 14), ("Tipo", 14), ("Vía", 22)]
+
+    def datos(r):
+        return [
+            r.curso.colegio.nombre, r.curso.nombre, r.estudiante, r.rut, r.get_tipo_display(), r.get_via_display(),
+        ]
+
+    libro = Workbook(write_only=True)
+    _hoja(
+        libro, "Por estudiante",
+        [*persona, ("Estado", 22), ("Gestiones del período", 20), ("Última consulta", 16), ("Responsable", 18),
+         ("Próxima acción", 32), ("Fecha de cumplimiento", 22), ("A dónde va", 22), ("Motivo", 32)],
+        ([*datos(r), r.get_estado_display(), len(por_registro.get(r.pk, [])), r.ultima_consulta or "Sin consultas",
+          "" if r.esta_cerrado else r.get_responsable_display(), r.proxima_accion, r.compromiso,
+          r.get_destino_display(), r.get_causa_display()] for r in registros),
+    )
+    _hoja(
+        libro, "Gestiones",
+        [*persona, ("Fecha", 14), ("Medio", 16), ("Resultado", 22), ("Detalle", 32), ("Qué se conversó", 60),
+         ("Anotó", 20)],
+        ([*datos(r), g.fecha, g.get_medio_display(), g.get_estado_display(), g.detalle,
+          "Antecedente restringido" if g.es_reservada else g.nota, g.usuario.get_username()]
+         for r in registros for g in por_registro.get(r.pk, [])),
+    )
+    archivo = BytesIO()
+    libro.save(archivo)
+    return archivo.getvalue(), len(registros)
+
+
 def crear(cursos, registros):
     """Devuelve el archivo y cuántos estudiantes incluye. Recibe lo ya filtrado por permisos."""
     registros = registros.con_ultima_consulta()

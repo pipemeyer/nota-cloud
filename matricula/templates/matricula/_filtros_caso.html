@@ -1,0 +1,6 @@
+<label>Estado<br><select name="estado"><option value="">Todos</option>
+  {% for valor, nombre in estados %}<option value="{{ valor }}"{% if valor == estado %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+</select></label>
+<label>Nivel<br><select name="nivel"><option value="">Todos</option>
+  {% for clave, nombre, niveles in ciclos %}<optgroup label="{{ nombre }}"><option value="{{ clave }}"{% if clave == nivel %} selected{% endif %}>{{ nombre }}, completa</option>{% for valor, n in niveles %}<option value="{{ valor }}"{% if valor == nivel %} selected{% endif %}>{{ n }}</option>{% endfor %}</optgroup>{% endfor %}
+</select></label>

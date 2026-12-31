@@ -1,0 +1,4 @@
+{% if filas %}<ul class="barras" aria-labelledby="{{ titulo }}">
+  {% for f in filas %}<li data-dato="{{ f.porcentaje }}% del total"><span>{{ f.nombre }}</span>
+    <span class="pista"><span class="barra" style="width:{{ f.ancho }}%"></span><strong>{{ f.n }}</strong></span></li>{% endfor %}
+</ul>{% else %}<p class="muted">{{ vacio }}</p>{% endif %}

@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import Curso, Gestion, Registro
+from .models import Curso, Gestion, Registro, proximo_dia_habil
 
 
 class RegistroForm(forms.ModelForm):
@@ -16,6 +16,8 @@ class RegistroForm(forms.ModelForm):
         self.fields["curso"].queryset = cursos
         if self.instance.pk:
             del self.fields["tipo"]  # los estados dependen del tipo: no cambia
+        else:
+            self.fields["apoderado"].required = True
 
     def clean(self):
         datos = super().clean()
@@ -61,15 +63,36 @@ class GestionForm(forms.Form):
     causa = forms.ChoiceField(required=False, choices=[("", "Elegir")] + Registro.Causa.choices)
 
     def __init__(self, *args, registro, usuario, **kwargs):
+        # Una fecha que ya pasó no sirve para lo que sigue: se propone el próximo día hábil.
+        hoy = timezone.localdate()
+        compromiso, ayuda = registro.compromiso, ""
+        if compromiso is None or compromiso < hoy:
+            ayuda = "Es el próximo día hábil. Cámbiala si acordaste otra."
+            if compromiso:
+                ayuda = f"Vencía el {compromiso:%d-%m-%Y}. {ayuda}"
+            compromiso = proximo_dia_habil(hoy)
         kwargs["initial"] = {
             "fecha": timezone.localdate(), "estado": registro.estado, "proxima_accion": registro.proxima_accion,
-            "compromiso": registro.compromiso, "responsable": registro.responsable, "respaldo": registro.respaldo,
+            "compromiso": compromiso, "responsable": registro.responsable, "respaldo": registro.respaldo,
             "destino": registro.destino, "causa": registro.causa,
             **(kwargs.get("initial") or {}),
         }
         super().__init__(*args, **kwargs)
         self.fields["estado"].choices = [(e.value, e.label) for e in registro.estados_posibles(usuario)]
+        self.fields["compromiso"].help_text = ayuda
         self.fields["fecha"].widget.attrs["max"] = timezone.localdate().isoformat()
+
+
+class NominaForm(forms.Form):
+    archivo = forms.FileField(
+        label="Nómina de SIGE (.xlsx)", widget=forms.ClearableFileInput(attrs={"accept": ".xlsx"}),
+    )
+
+    def clean_archivo(self):
+        archivo = self.cleaned_data["archivo"]
+        if archivo.size > 5 * 1024 * 1024:
+            raise ValidationError("El archivo pesa más de 5 MB.")
+        return archivo
 
 
 class VacantesForm(forms.ModelForm):

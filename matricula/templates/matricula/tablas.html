@@ -9,6 +9,19 @@
 </form>
 {% url 'matricula:registros' as url_registros %}
 
+{% if red %}<h2>Colegios de la red</h2>
+<div class="tabla"><table>
+  <thead><tr><th>Colegio</th><th>Avance</th><th>Matriculados</th><th>Diferencia con {{ anio|add:"-1" }}</th><th>Pendientes</th><th>% ocupado</th><th>En Dirección</th><th>Vencidas</th></tr></thead>
+  <tbody>
+  {% for f in red %}
+    <tr><td><a href="{% url 'matricula:resumen' %}?anio={{ anio }}&colegio={{ f.colegio.pk }}">{{ f.colegio }}</a></td>
+    {% if f.avance is None %}<td colspan="7"><span class="gris">Sin estudiantes registrados</span></td>
+    {% else %}<td>{{ f.avance }}% <progress max="100" value="{{ f.avance }}" aria-hidden="true"></progress></td><td>{{ f.matriculados }} de {{ f.potenciales }}</td><td>{% if f.cambio %}<span class="cambio {{ f.cambio.clase }}">{{ f.cambio.texto }}</span>{% else %}<span class="gris">Sin dato</span>{% endif %}</td><td>{{ f.pendientes }}</td>
+      <td>{% if f.ocupacion is None %}—{% else %}{{ f.ocupacion }}%{% endif %}</td><td>{{ f.direccion }}</td><td>{{ f.vencidos }}</td>{% endif %}</tr>
+  {% endfor %}
+  </tbody>
+</table></div>{% endif %}
+
 <h2>Planilla por nivel</h2>
 <div class="tabla"><table class="compacta">
   <thead>
@@ -19,7 +32,7 @@
   <tbody>
   {% for n in niveles %}
     <tr><th scope="row">{{ n.nombre }}</th><td>{{ n.potenciales }}</td><td>{{ n.matriculados }}</td><td>{{ n.pendientes }}</td><td>{{ n.no_siguen }}</td><td>{{ n.avance }}%</td>
-      <td>{% if n.diferencia is None %}<span class="gris">Sin dato</span>{% else %}{% if n.diferencia > 0 %}+{% endif %}{{ n.diferencia }}{% endif %}</td>
+      <td>{% if n.diferencia is None %}<span class="gris">Sin dato</span>{% else %}<span class="cambio {{ n.cambio.clase }}">{{ n.cambio.texto }}</span>{% endif %}</td>
       {% for v in n.clases_antiguos %}<td>{{ v }}</td>{% endfor %}{% for v in n.clases_sae %}<td>{{ v }}</td>{% endfor %}</tr>
   {% empty %}<tr><td colspan="17">No hay estudiantes registrados para este año.</td></tr>{% endfor %}
   </tbody>
@@ -53,7 +66,7 @@
 
 {% if salidas %}<h2>Salidas por año</h2>
 <div class="tabla"><table>
-  <thead><tr><th>Año</th><th>No renovaron</th><th>Se retiraron en el año</th><th>Total</th></tr></thead>
-  <tbody>{% for s in salidas %}<tr><td>{{ s.anio }}</td><td>{{ s.no_renovaron }}</td><td>{{ s.retiros }}</td><td>{{ s.total }}</td></tr>{% endfor %}</tbody>
+  <thead><tr><th>Año</th><th>No renovaron</th><th>Se retiraron en el año</th><th>Total</th><th>Cambio</th></tr></thead>
+  <tbody>{% for s in salidas %}<tr><td>{{ s.anio }}</td><td>{{ s.no_renovaron }}</td><td>{{ s.retiros }}</td><td>{{ s.total }}</td><td>{% if s.cambio %}<span class="cambio {{ s.cambio.clase }}">{{ s.cambio.texto }}</span>{% else %}<span class="gris">—</span>{% endif %}</td></tr>{% endfor %}</tbody>
 </table></div>{% endif %}
 {% endblock %}

@@ -1,0 +1,1 @@
+{% if hasta == desde %}{{ desde|date:"j b" }}{% elif hasta %}{{ desde|date:"j b" }} al {{ hasta|date:"j b" }}{% else %}Desde el {{ desde|date:"j b" }}{% endif %}

@@ -21,8 +21,8 @@ EXPORTAR = f"{APP}.exportar_registro"
 VER_TODOS = f"{APP}.ver_todos_los_colegios"
 
 ROLES_POR_DEFECTO = {
-    # Un solo grupo: falta que el cliente confirme si admisión y matrícula van separadas.
-    "Encargado de admisión y matrícula": [
+    # Hace el seguimiento de las familias, antiguas y nuevas.
+    "Encargado de admisión": [
         "view_registro", "add_registro", "change_registro", "gestionar_registro", "exportar_registro",
     ],
     "Dirección de colegio": [

@@ -35,7 +35,10 @@ def inicio(request):
     if request.user.has_perm("privacidad.view_datopersonal"):
         return redirect("privacidad:inventario")
     if request.user.has_perm("matricula.view_registro"):
-        return redirect("matricula:resumen")
+        # Quien hace el seguimiento parte por sus casos; nivel central, por el resumen de la red.
+        gestiona = request.user.has_perm("matricula.gestionar_registro")
+        ve_todos = request.user.has_perm("matricula.ver_todos_los_colegios")
+        return redirect("matricula:trabajo" if gestiona and not ve_todos else "matricula:resumen")
     return redirect("privacidad:matriz_permisos")
 
 

@@ -9,6 +9,8 @@ abierto, un responsable, una próxima acción y su fecha. Reglas del proceso:
 - Un cierre sin matrícula lo valida Dirección, con destino y causa.
 """
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
@@ -19,8 +21,20 @@ from django.utils import timezone
 from . import permisos
 
 
+def proximo_dia_habil(fecha):
+    """El próximo día de lunes a viernes. No considera feriados."""
+    fecha += timedelta(days=1)
+    while fecha.weekday() > 4:
+        fecha += timedelta(days=1)
+    return fecha
+
+
 class Colegio(models.Model):
     nombre = models.CharField(max_length=160, unique=True)
+    rbd = models.PositiveIntegerField(
+        "RBD", null=True, blank=True, unique=True,
+        help_text="Rol Base de Datos, sin dígito verificador. Se usa para reconocer el colegio al cargar una nómina.",
+    )
     usuarios = models.ManyToManyField(
         settings.AUTH_USER_MODEL, blank=True, related_name="colegios",
         verbose_name="personas que trabajan con este colegio",
@@ -51,17 +65,38 @@ class Nivel(models.IntegerChoices):
     MEDIO_4 = 14, "IV medio"
 
 
+# Los tres niveles educativos, para filtrar sin elegir curso por curso.
+CICLOS = {
+    "parvularia": ("Parvularia", [Nivel.PREKINDER, Nivel.KINDER]),
+    "basica": ("Básica", [n for n in Nivel if Nivel.BASICO_1 <= n <= Nivel.BASICO_8]),
+    "media": ("Media", [n for n in Nivel if n >= Nivel.MEDIO_1]),
+}
+
+
 class Etapa(models.Model):
     """Una etapa del proceso de un año. Las fechas cambian cada año: se cargan en el admin.
 
     Pueden toparse: el seguimiento interno corre a la vez que el calendario oficial.
     """
 
+    class Paso(models.TextChoices):
+        """Los pasos de la línea de tiempo del aviso, en orden."""
+
+        CUPOS = "cupos", "Cupos"
+        POSTULACION = "postulacion", "Postulación"
+        MATRICULA = "matricula", "Matrícula"
+        ANOTATE = "anotate", "Anótate en la Lista"
+        RETORNO = "retorno", "Retorno de pendientes"
+
     anio = models.PositiveSmallIntegerField("año del proceso", help_text="El año escolar para el que se matricula.")
     nombre = models.CharField(max_length=120)
     desde = models.DateField()
     hasta = models.DateField(null=True, blank=True, help_text="Vacía si no hay fecha de término informada.")
     que_hacer = models.CharField("qué toca hacer", max_length=300)
+    paso = models.CharField(
+        max_length=12, choices=Paso.choices, blank=True,
+        help_text="Dónde va en la línea de tiempo. Vacío si solo aparece en el calendario.",
+    )
     oficial = models.BooleanField(
         "calendario del Ministerio", default=False, help_text="Desmarcada si es una etapa interna del colegio o la red.",
     )
@@ -76,22 +111,44 @@ class Etapa(models.Model):
         if self.desde and self.hasta and self.hasta < self.desde:
             raise ValidationError({"hasta": "No puede ser anterior al inicio."})
 
-    @property
-    def dias_restantes(self):
-        return (self.hasta - timezone.localdate()).days if self.hasta else None
-
-    @property
-    def dias_para_empezar(self):
-        return (self.desde - timezone.localdate()).days
+    def estado(self, hoy):
+        if hoy < self.desde:
+            return "Por venir"
+        return "Terminada" if self.hasta and self.hasta < hoy else "En curso"
 
     @classmethod
     def situacion(cls, anio):
-        """Las etapas en curso hoy y la próxima en empezar."""
+        """Lo que muestra el aviso: la etapa actual, el próximo plazo, los pasos y el calendario."""
         hoy = timezone.localdate()
-        etapas = cls.objects.filter(anio=anio)
+        etapas = list(cls.objects.filter(anio=anio))
+        for etapa in etapas:
+            etapa.situacion_hoy = etapa.estado(hoy)
+        en_curso = [e for e in etapas if e.situacion_hoy == "En curso"]
+        orden = cls.Paso.values
+        # Se topan varias: manda la que tiene término y, entre ellas, la que va antes en el proceso.
+        actual = min(
+            (e for e in en_curso if e.paso), default=None,
+            key=lambda e: (e.hasta is None, orden.index(e.paso), e.hasta or e.desde),
+        )
+        terminan = [(e.hasta, "Termina", e) for e in en_curso if e.hasta]
+        empiezan = [(e.desde, "Empieza", e) for e in etapas if e.desde > hoy]
+        fecha, que_pasa, etapa = min(terminan or empiezan, default=(None, "", None), key=lambda x: x[0])
+        pasos = []
+        for paso in cls.Paso:
+            suyas = [e for e in etapas if e.paso == paso]
+            if suyas:
+                es_actual = actual is not None and actual.paso == paso
+                fechas = [actual] if es_actual else suyas
+                pasos.append({
+                    "nombre": paso.label,
+                    "clase": "actual" if es_actual
+                    else "lista" if all(e.situacion_hoy == "Terminada" for e in suyas) else "",
+                    "desde": min(e.desde for e in fechas),
+                    "hasta": None if any(e.hasta is None for e in fechas) else max(e.hasta for e in fechas),
+                })
         return {
-            "actuales": list(etapas.filter(desde__lte=hoy).filter(Q(hasta__isnull=True) | Q(hasta__gte=hoy))),
-            "proxima": etapas.filter(desde__gt=hoy).first(),
+            "actual": actual, "pasos": pasos, "calendario": etapas,
+            "plazo": etapa and {"fecha": fecha, "que_pasa": que_pasa, "etapa": etapa, "dias": (fecha - hoy).days},
         }
 
 
@@ -180,9 +237,17 @@ class Registro(models.Model):
         DESISTIO = "desistio", "Desistió"
         RETIRADO = "retirado", "Se retiró en el año"
 
+    class Alerta(models.TextChoices):
+        """El color con que se ve cada caso. Todo caso cae en una sola."""
+
+        SIN_ATENDER = "sin_atender", "Sin atender"
+        ATRASADA = "atrasada", "Atrasada"
+        EN_GESTION = "en_gestion", "En gestión"
+        EFECTIVA = "efectiva", "Matrícula efectiva"
+        NO_SIGUE = "no_sigue", "No sigue"
+
     class Responsable(models.TextChoices):
-        ADMISION = "admision", "Admisión y matrícula"
-        PROFESOR = "profesor", "Profesor jefe"
+        ADMISION = "admision", "Admisión"
         DIRECCION = "direccion", "Dirección"
         CENTRAL = "central", "Nivel central"
 
@@ -228,7 +293,8 @@ class Registro(models.Model):
     via = models.CharField("vía", max_length=15, choices=Via.choices)
     estudiante = models.CharField(max_length=160)
     rut = models.CharField("RUT o IPE", max_length=14, blank=True)
-    apoderado = models.CharField(max_length=160)
+    # La nómina de SIGE no lo trae: queda vacío hasta el primer contacto.
+    apoderado = models.CharField(max_length=160, blank=True)
     telefono = models.CharField("teléfono", max_length=40, blank=True)
     correo = models.EmailField(blank=True)
     # Lo que sigue solo cambia al anotar una gestión.
@@ -319,6 +385,25 @@ class Registro(models.Model):
         return cls._q_abierto(compromiso__lt=timezone.localdate())
 
     @classmethod
+    def q_para_hoy(cls):
+        return cls._q_abierto(compromiso=timezone.localdate())
+
+    @classmethod
+    def q_sin_contactar(cls):
+        return cls._q_abierto(gestiones=None)
+
+    @classmethod
+    def q_alerta(cls, alerta):
+        return {
+            cls.Alerta.SIN_ATENDER: cls.q_sin_contactar(),
+            cls.Alerta.ATRASADA: cls.q_vencido() & Q(gestiones__isnull=False),
+            cls.Alerta.EN_GESTION: cls._q_abierto(gestiones__isnull=False)
+            & (Q(compromiso=None) | Q(compromiso__gte=timezone.localdate())),
+            cls.Alerta.EFECTIVA: Q(estado__in=cls.ESTADOS_LOGRADOS),
+            cls.Alerta.NO_SIGUE: Q(estado__in=cls.ESTADOS_PERDIDOS),
+        }[alerta]
+
+    @classmethod
     def q_salida(cls):
         """Eran estudiantes del colegio y se fueron: no renovaron o se retiraron en el año."""
         return Q(estado__in=[cls.Estado.NO_CONTINUA, cls.Estado.RETIRADO])
@@ -338,6 +423,17 @@ class Registro(models.Model):
     @property
     def vencido(self):
         return not self.esta_cerrado and self.compromiso is not None and self.compromiso < timezone.localdate()
+
+    @property
+    def alerta(self):
+        """La misma regla de q_alerta. Requiere con_ultima_consulta()."""
+        if self.se_fue:
+            return self.Alerta.NO_SIGUE
+        if self.esta_cerrado:
+            return self.Alerta.EFECTIVA
+        if self.ultima_consulta is None:
+            return self.Alerta.SIN_ATENDER
+        return self.Alerta.ATRASADA if self.vencido else self.Alerta.EN_GESTION
 
     def estados_posibles(self, usuario):
         """Los de su tipo, según quién anota. Retirarse supone haber estado matriculado."""
@@ -359,9 +455,12 @@ class Registro(models.Model):
     @transaction.atomic
     def anotar(
         self, *, usuario, fecha, medio, nota, estado, responsable="", proxima_accion="", compromiso=None,
-        respaldo="", destino="", causa="",
+        respaldo="", destino="", causa="", respondio=True,
     ):
-        """Registra un contacto con la familia y deja el registro en el estado resultante."""
+        """Registra un contacto con la familia y deja el registro en el estado resultante.
+
+        Si la familia no respondió, el caso no cambia de manos: no hubo una segunda indecisión.
+        """
         # Se valida contra lo guardado, por si otra persona anotó mientras tanto.
         Registro.objects.select_for_update().get(pk=self.pk)
         self.refresh_from_db()
@@ -386,7 +485,7 @@ class Registro(models.Model):
             if compromiso < fecha:
                 raise ValidationError("La próxima acción no puede ser anterior al contacto.")
 
-        if not usuario.has_perm(permisos.RESOLVER) and self._pasa_a_direccion(estado):
+        if respondio and not usuario.has_perm(permisos.RESOLVER) and self._pasa_a_direccion(estado):
             responsable = self.Responsable.DIRECCION
         self.responsable = responsable or self.responsable
         self.estado = estado
@@ -401,7 +500,7 @@ class Registro(models.Model):
         self.actualizado_por = usuario
         self.save()
         # El caso puede cambiar después: el folio o el motivo de este momento quedan en el historial.
-        detalle = ""
+        detalle = "" if respondio else Gestion.SIN_RESPUESTA
         if logrado:
             detalle = f"Respaldo: {self.respaldo}"
         elif con_motivo:
@@ -409,6 +508,15 @@ class Registro(models.Model):
         return Gestion.objects.create(
             registro=self, usuario=usuario, fecha=fecha, medio=medio, nota=nota.strip(), estado=estado,
             detalle=detalle,
+        )
+
+    def anotar_sin_respuesta(self, usuario):
+        """El registro de un clic: se llamó, nadie contestó y se vuelve a llamar el próximo día hábil."""
+        hoy = timezone.localdate()
+        return self.anotar(
+            usuario=usuario, fecha=hoy, medio=Gestion.Medio.TELEFONO, nota="No contestó el teléfono.",
+            estado=self.estado, responsable=self.responsable, proxima_accion="Volver a llamar",
+            compromiso=proximo_dia_habil(hoy), respondio=False,
         )
 
     def _pasa_a_direccion(self, nuevo):
@@ -426,6 +534,8 @@ class Gestion(models.Model):
         ENTREVISTA = "entrevista", "Entrevista"
         CORREO = "correo", "Correo"
         VISITA = "visita", "Visita al colegio"
+
+    SIN_RESPUESTA = "Sin respuesta"
 
     registro = models.ForeignKey(Registro, on_delete=models.PROTECT, related_name="gestiones")
     fecha = models.DateField()
@@ -451,8 +561,8 @@ class Gestion(models.Model):
         return not self.es_reservada or self.usuario_id == usuario.pk or usuario.has_perm(permisos.RESOLVER)
 
 
-class Descarga(models.Model):
-    """Quién bajó una planilla con datos de contacto, cuándo y de qué colegios."""
+class Movimiento(models.Model):
+    """Quién sacó o ingresó datos de estudiantes en un archivo, cuándo y de qué colegios."""
 
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     fecha = models.DateTimeField(auto_now_add=True)
@@ -461,9 +571,20 @@ class Descarga(models.Model):
     personas = models.PositiveIntegerField("estudiantes incluidos")
 
     class Meta:
+        abstract = True
         ordering = ["-fecha"]
-        verbose_name = "descarga de planilla"
-        verbose_name_plural = "descargas de planillas"
 
     def __str__(self):
         return f"{self.usuario} · {self.anio} · {timezone.localtime(self.fecha):%d-%m-%Y %H:%M}"
+
+
+class Descarga(Movimiento):
+    class Meta(Movimiento.Meta):
+        verbose_name = "descarga de planilla"
+        verbose_name_plural = "descargas de planillas"
+
+
+class Carga(Movimiento):
+    class Meta(Movimiento.Meta):
+        verbose_name = "carga de nómina"
+        verbose_name_plural = "cargas de nóminas"
