@@ -2,7 +2,7 @@
 {% block titulo %}Registro de matrícula{% endblock %}
 {% block contenido %}
 <h1>Registro de matrícula {{ anio }}</h1>
-<p class="bajada">Antiguos y nuevos, con la fecha de la última consulta. Primero van las familias que nadie ha contactado y los contactos más antiguos.</p>
+<p class="bajada">Antiguos y nuevos, con la fecha del último contacto. Primero van las familias que nadie ha contactado y los contactos más antiguos.</p>
 {% include "matricula/_etapa_linea.html" %}
 
 <form class="filtros" method="get">
@@ -10,27 +10,31 @@
   <label>Situación<br><select name="situacion"><option value="">Todas</option>
     {% for clave, nombre in situaciones %}<option value="{{ clave }}"{% if clave == situacion %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
   </select></label>
-  <label>Curso<br><select name="curso"><option value="">Todos</option>
-    {% for c in cursos %}<option value="{{ c.pk }}"{% if c == curso %} selected{% endif %}>{{ c.nombre }}{% if not colegio and colegios|length > 1 %} · {{ c.colegio }}{% endif %}</option>{% endfor %}
-  </select></label>
-  <label><input type="checkbox" name="vencidos" value="1"{% if solo_vencidos %} checked{% endif %}> Solo vencidos</label>
+  {% include "matricula/_filtros_caso.html" %}
+  {% if colegio or colegios|length == 1 %}<label>Curso<br><select name="curso"><option value="">Todos</option>
+    {% for c in cursos %}<option value="{{ c.pk }}"{% if c == curso %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+  </select></label>{% elif curso %}<input type="hidden" name="curso" value="{{ curso.pk }}">{% endif %}
+  <input type="hidden" name="alerta" value="{{ alerta }}">
   <button type="submit">Filtrar</button>
 </form>
 {% if perms.matricula.add_registro %}<p><a href="{% url 'matricula:registro_nuevo' %}">Agregar estudiante</a> · <a href="{% url 'matricula:nomina' %}">Cargar la nómina de SIGE</a></p>{% endif %}
 
+<div class="tarjetas">
+  {% for clave, nombre, n in alertas %}<a class="tarjeta alerta-{{ clave }}{% if clave == alerta %} elegida{% endif %}" href="?{{ filtros }}&alerta={% if clave != alerta %}{{ clave }}{% endif %}&pagina=1"{% if clave == alerta %} aria-current="true"{% endif %}><b>{{ n }}</b><span class="alerta {{ clave }}">{{ nombre }}</span></a>{% endfor %}
+</div>
 <p class="muted">{{ registros.paginator.count }} estudiante{{ registros.paginator.count|pluralize }}</p>
 <div class="tabla"><table>
-  <thead><tr><th>Estudiante</th><th>Curso</th><th>Vía</th><th>Contacto del apoderado</th><th>Estado</th><th>Próxima acción o causa</th><th>Última consulta</th></tr></thead>
+  <thead><tr><th>Estudiante</th><th>Curso</th><th>Vía</th><th>Contacto del apoderado</th><th>Estado</th><th>Próxima acción o causa</th><th>Último contacto</th></tr></thead>
   <tbody>
   {% for r in registros %}
-    <tr>
+    <tr class="con-alerta {{ r.alerta }}">
       <td><a href="{{ r.get_absolute_url }}">{{ r.estudiante }}</a>{% if r.rut %}<br><span class="muted">{{ r.rut }}</span>{% endif %}</td>
       <td>{{ r.curso.nombre }}{% if not colegio and colegios|length > 1 %}<br><span class="muted">{{ r.curso.colegio }}</span>{% endif %}</td>
       <td>{{ r.get_via_display }}</td>
       <td>{% if r.apoderado %}{{ r.apoderado }}{% else %}<span class="gris">Apoderado sin informar</span>{% endif %}<br><span class="muted">{{ r.telefono }}{% if r.telefono and r.correo %}<br>{% endif %}{{ r.correo }}</span></td>
       <td>{% include "matricula/_estado.html" %}</td>
-      <td>{% if r.se_fue %}{{ r.get_destino_display }}: {{ r.get_causa_display|lower }}{% else %}{{ r.proxima_accion|default:"—" }}<br><span class="muted">{{ r.get_responsable_display }}{% if r.compromiso %} · {{ r.compromiso|date:"d-m-Y" }}{% endif %}</span>{% if r.vencido %} <span class="etiqueta vencida">Vencida</span>{% endif %}{% endif %}</td>
-      <td>{% if r.ultima_consulta %}{{ r.ultima_consulta|date:"d-m-Y" }}{% else %}Sin consultas{% endif %}</td>
+      <td>{% if r.se_fue %}{{ r.get_destino_display }}: {{ r.get_causa_display|lower }}{% else %}{{ r.proxima_accion|default:"—" }}<br><span class="muted">{{ r.get_responsable_display }}{% if r.compromiso %} · {{ r.compromiso|date:"d-m-Y" }}{% endif %}</span>{% endif %}</td>
+      <td>{% if r.ultima_consulta %}{{ r.ultima_consulta|date:"d-m-Y" }}{% else %}Sin contacto{% endif %}</td>
     </tr>
   {% empty %}<tr><td colspan="7">No hay estudiantes que coincidan con el filtro.</td></tr>{% endfor %}
   </tbody>

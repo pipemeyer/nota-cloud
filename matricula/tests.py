@@ -235,8 +235,56 @@ class PantallasTests(Base):
         def lista(**filtro):
             return [r.estudiante for r in self.client.get(url, filtro).context["registros"]]
 
-        self.assertEqual(lista(vencidos="1"), ["Antiguo Uno"])
+        self.assertEqual(lista(alerta="atrasada"), ["Antiguo Uno"])
         self.assertEqual(lista(situacion="direccion"), ["Asignado Dos"])
+
+    def test_cada_caso_tiene_una_sola_alerta_y_se_filtra_por_ella(self):
+        ayer = timezone.localdate() - timedelta(days=1)
+        vencido_sin_gestion = self.registro("Nadie Llamo", T.NUEVO, V.WEB)
+        Registro.objects.filter(pk=vencido_sin_gestion.pk).update(compromiso=ayer)
+        self.anotar(self.antiguo, E.RENOVADO)
+        self.anotar(self.sae, E.CONTACTADO, fecha=ayer, compromiso=ayer)
+        for _ in range(2):
+            self.anotar(self.interesado, E.VISITA)
+        self.anotar(self.registro("Se Fue", T.NUEVO, V.WEB), E.DESISTIO, destino="otro_colegio", causa="distancia")
+        esperado = {
+            "sin_atender": ["Nadie Llamo"], "atrasada": ["Asignado Dos"], "en_gestion": ["Interesado Tres"],
+            "efectiva": ["Antiguo Uno"], "no_sigue": ["Se Fue"],
+        }
+        url = reverse("matricula:registros")
+        for alerta, nombres in esperado.items():
+            respuesta = self.client.get(url, {"alerta": alerta})
+            self.assertEqual([r.estudiante for r in respuesta.context["registros"]], nombres)
+            self.assertEqual([r.alerta for r in respuesta.context["registros"]], [alerta])
+            # Las cantidades no cambian al elegir una alerta.
+            self.assertEqual([n for _, _, n in respuesta.context["alertas"]], [1, 1, 1, 1, 1])
+        self.assertContains(self.client.get(self.sae.get_absolute_url()), "Atrasada")
+
+    def test_filtra_por_estado_nivel_y_tipo(self):
+        media = Curso.objects.create(colegio=self.norte, anio=2027, nivel=11, letra="A")
+        self.registro("De Media", T.NUEVO, V.WEB, media)
+        self.anotar(self.sae, E.VISITA, compromiso=timezone.localdate() + timedelta(days=3))
+
+        def nombres(vista="registros", clave="registros", **filtro):
+            contexto = self.client.get(reverse(f"matricula:{vista}"), filtro).context[clave]
+            return sorted(r.estudiante if clave == "registros" else r[0].estudiante for r in contexto)
+
+        self.assertEqual(nombres(estado="visita"), ["Asignado Dos"])
+        self.assertEqual(nombres(nivel="media"), ["De Media"])
+        self.assertEqual(nombres(nivel="3", situacion="nuevos"), ["Asignado Dos", "Interesado Tres"])
+        self.assertEqual(nombres(situacion="antiguos"), ["Antiguo Uno"])
+        self.assertEqual(len(nombres(estado="inventado", nivel="99", alerta="otra")), 4)
+        self.assertEqual(nombres("trabajo", "casos", nivel="media"), ["De Media"])
+        self.assertEqual(nombres("trabajo", "casos", estado="visita"), ["Asignado Dos"])
+
+    def test_resumen_dice_cuantos_nuevos_terminaron_en_matricula(self):
+        self.anotar(self.sae, E.MATRICULADO)
+        self.anotar(self.interesado, E.DESISTIO, destino="otro_colegio", causa="distancia")
+        self.registro("Otro Web", T.NUEVO, V.WEB)
+        vias = {v["nombre"]: v for v in self.client.get(reverse("matricula:resumen")).context["vias"]}
+        self.assertEqual(vias["Asignación SAE"]["porcentaje"], 100)
+        web = vias["Formulario web"]
+        self.assertEqual((web["total"], web["efectivas"], web["en_gestion"], web["no_siguen"]), (2, 0, 1, 1))
 
     def test_motivos_separan_salidas_de_sae_y_filtran_destino(self):
         self.anotar(self.antiguo, E.NO_CONTINUA, destino="examenes_libres", causa="modalidad")
@@ -376,7 +424,7 @@ class GraficosTests(Base):
         self.assertEqual([(d["nombre"], d["texto"]) for d in contexto["diferencias"]], [("1° básico", "▼ −2")])
         self.assertEqual(contexto["ocupacion_detalle"][0]["porcentaje"], 2)
         self.assertEqual({s["nombre"]: s["n"] for s in contexto["situaciones"]}, {"Por contactar": 1})
-        self.assertEqual({v["nombre"]: v["n"] for v in contexto["vias"]}, {"Asignación SAE": 1, "Formulario web": 1})
+        self.assertEqual({v["nombre"]: v["total"] for v in contexto["vias"]}, {"Asignación SAE": 1, "Formulario web": 1})
 
     def test_en_las_salidas_lo_malo_es_que_suban(self):
         anterior = Curso.objects.create(colegio=self.norte, anio=2026, nivel=3, letra="A")

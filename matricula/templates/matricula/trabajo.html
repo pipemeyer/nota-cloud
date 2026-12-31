@@ -6,7 +6,7 @@
 {% include "matricula/_etapa_linea.html" %}
 
 <div class="tarjetas">
-  {% for clave, nombre, n in colas %}<a class="tarjeta{% if clave == cola %} elegida{% endif %}" href="?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&de={{ de }}&cola={% if clave != cola %}{{ clave }}{% endif %}"{% if clave == cola %} aria-current="true"{% endif %}><b{% if clave == "vencidos" and n %} class="cambio negativo"{% endif %}>{{ n }}</b><span>{{ nombre|lower }}</span></a>{% endfor %}
+  {% for clave, nombre, n in colas %}<a class="tarjeta{% if clave == cola %} elegida{% endif %}" href="?{{ filtros }}&cola={% if clave != cola %}{{ clave }}{% endif %}"{% if clave == cola %} aria-current="true"{% endif %}><b>{{ n }}</b><span>{{ nombre|lower }}</span></a>{% endfor %}
   <div class="tarjeta"><b>{{ proximas }}</b><span>para los próximos 7 días</span></div>
   <div class="tarjeta"><b>{{ hechas_hoy }}</b><span>gestiones que anotaste hoy</span></div>
 </div>
@@ -16,6 +16,7 @@
   <label>Casos de<br><select name="de"><option value="">Todos</option>
     {% for valor, nombre in responsables %}<option value="{{ valor }}"{% if valor == de %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
   </select></label>
+  {% include "matricula/_filtros_caso.html" %}
   <input type="hidden" name="cola" value="{{ cola }}">
   <button type="submit">Filtrar</button>
 </form>
@@ -31,19 +32,19 @@
 
 <ul class="casos">
 {% for r, ultima, lee in casos %}
-  <li{% if r == registro %} class="elegido"{% endif %}>
+  <li class="con-alerta {{ r.alerta }}{% if r == registro %} elegido{% endif %}">
     <div><a href="{{ r.get_absolute_url }}"><strong>{{ r.estudiante }}</strong></a>
       <span class="muted">{{ r.curso.nombre }}{% if not colegio and colegios|length > 1 %} · {{ r.curso.colegio }}{% endif %} · {{ r.get_via_display }}</span>
       {% include "matricula/_estado.html" %}</div>
     <div><span>{{ r.apoderado|default:"Apoderado sin informar" }}</span>
       <span class="muted">{{ r.telefono|default:"Sin teléfono" }}{% if r.correo %}<br>{{ r.correo }}{% endif %}</span></div>
     <div><span>{% if r.proxima_accion %}{{ r.proxima_accion }}{% elif r.estado == "cierre_solicitado" %}Dirección valida el cierre{% else %}Primer contacto{% endif %}
-      {% if r.vencido %}<span class="etiqueta vencida">Vencía el {{ r.compromiso|date:"j b" }}</span>{% elif r.compromiso == hoy %}<span class="etiqueta por_vencer">Hoy</span>{% endif %}</span>
+      {% if r.vencido %}<span class="etiqueta por_vencer">Vencía el {{ r.compromiso|date:"j b" }}</span>{% elif r.compromiso == hoy %}<span class="etiqueta">Hoy</span>{% endif %}</span>
       <span class="muted">{% if ultima %}{{ ultima.fecha|date:"j b" }}: {% if lee %}{{ ultima.nota|truncatechars:90 }}{% else %}antecedente restringido{% endif %}{% if r.intentos > 1 %} · {{ r.intentos }} gestiones{% endif %}{% else %}Sin gestiones{% endif %}</span></div>
     <div class="acciones"><a class="boton" href="?{{ filtros }}&caso={{ r.pk }}{% if pagina.number > 1 %}&pagina={{ pagina.number }}{% endif %}#caso" aria-label="Anotar gestión de {{ r.estudiante }}">Anotar</a>
       {% if r.estado != "cierre_solicitado" and r.telefono %}<form method="post" action="?{{ filtros }}&caso={{ r.pk }}">{% csrf_token %}<button type="submit" class="quiet" name="sin_respuesta" value="1" aria-label="No contestó la familia de {{ r.estudiante }}">No contestó</button></form>{% endif %}</div>
   </li>
-{% empty %}<li><p>Estás al día: no hay casos {% if cola %}en esta lista{% else %}vencidos, para hoy ni sin contactar{% endif %}.</p></li>{% endfor %}
+{% empty %}<li><p>Estás al día: no hay casos {% if cola or estado %}en esta lista{% else %}atrasados, para hoy ni sin atender{% endif %}.</p></li>{% endfor %}
 </ul>
 {% include "matricula/_paginas.html" %}
 {% endblock %}

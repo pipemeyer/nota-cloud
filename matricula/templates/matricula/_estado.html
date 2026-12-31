@@ -1,1 +1,1 @@
-<span class="etiqueta{% if r.se_fue %} fuera_de_plazo{% elif r.esta_cerrado %} en_plazo{% elif r.estado == 'por_contactar' %} por_vencer{% endif %}">{{ r.get_estado_display }}</span>
+<span class="alerta {{ r.alerta }}">{{ r.alerta.label }}</span> <span class="etiqueta">{{ r.get_estado_display }}</span>

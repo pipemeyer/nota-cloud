@@ -216,3 +216,22 @@ button.quiet[type=submit]{background:transparent;color:var(--text);border-color:
 form.filtros input[type=date]{width:auto;margin:0}
 @media (max-width:900px){.casos>li,.casos.reporte>li{grid-template-columns:1fr}}
 #caso h2{margin-top:0}
+/* Alertas de cada caso: el color va siempre con ícono y texto. */
+.sin_atender{--alerta:#A32D2D}
+.atrasada{--alerta:var(--warn)}
+.en_gestion{--alerta:var(--accent)}
+.efectiva{--alerta:var(--ok)}
+.no_sigue{--alerta:var(--muted)}
+@media (prefers-color-scheme:dark){.sin_atender{--alerta:#F09595}}
+.alerta{display:inline-block;font-size:13px;font-weight:500;color:var(--alerta);white-space:nowrap}
+.tarjeta .alerta{color:var(--alerta)}
+.alerta::before{display:inline-block;width:18px;height:18px;line-height:18px;margin-right:5px;border-radius:50%;background:var(--alerta);color:var(--card);text-align:center;font-size:12px;font-weight:700}
+.alerta.sin_atender::before{content:"!" / ""}
+.alerta.atrasada::before{content:"⏱\FE0E" / ""}
+.alerta.en_gestion::before{content:"→" / ""}
+.alerta.efectiva::before{content:"✓" / ""}
+.alerta.no_sigue::before{content:"✕" / ""}
+tr.con-alerta>td:first-child{box-shadow:inset 4px 0 0 var(--alerta)}
+.casos>li.con-alerta{border-left:4px solid var(--alerta)}
+.graficos .efectiva{background:#0aac23}
+.graficos .no_sigue{background:#a3a29b}

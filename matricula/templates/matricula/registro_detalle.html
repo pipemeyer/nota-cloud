@@ -16,7 +16,7 @@
     {% if registro.fecha_matricula %}<dt>Matrícula</dt><dd>{{ registro.fecha_matricula|date:"d-m-Y" }} · {{ registro.respaldo }}</dd>{% endif %}
     {% if registro.causa %}<dt>A dónde va</dt><dd>{{ registro.get_destino_display }}</dd><dt>Causa</dt><dd>{{ registro.get_causa_display }}</dd>{% endif %}
     {% if not registro.esta_cerrado %}<dt>Responsable</dt><dd>{{ registro.get_responsable_display }}</dd>
-    <dt>Próxima acción</dt><dd>{% if registro.estado == "cierre_solicitado" %}Dirección valida el cierre{% else %}{{ registro.proxima_accion|default:"—" }}{% if registro.compromiso %} · {{ registro.compromiso|date:"d-m-Y" }}{% endif %}{% if registro.vencido %} <span class="etiqueta vencida">Vencida</span>{% endif %}{% endif %}</dd>{% endif %}
+    <dt>Próxima acción</dt><dd>{% if registro.estado == "cierre_solicitado" %}Dirección valida el cierre{% else %}{{ registro.proxima_accion|default:"—" }}{% if registro.compromiso %} · {{ registro.compromiso|date:"d-m-Y" }}{% endif %}{% if registro.vencido %} <span class="etiqueta por_vencer">Vencida</span>{% endif %}{% endif %}</dd>{% endif %}
   </dl>
   {% if perms.matricula.change_registro %}<p><a href="{% url 'matricula:registro_editar' registro.pk %}">Corregir datos</a></p>{% endif %}
 </div>

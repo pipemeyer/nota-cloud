@@ -65,6 +65,14 @@ class Nivel(models.IntegerChoices):
     MEDIO_4 = 14, "IV medio"
 
 
+# Los tres niveles educativos, para filtrar sin elegir curso por curso.
+CICLOS = {
+    "parvularia": ("Parvularia", [Nivel.PREKINDER, Nivel.KINDER]),
+    "basica": ("Básica", [n for n in Nivel if Nivel.BASICO_1 <= n <= Nivel.BASICO_8]),
+    "media": ("Media", [n for n in Nivel if n >= Nivel.MEDIO_1]),
+}
+
+
 class Etapa(models.Model):
     """Una etapa del proceso de un año. Las fechas cambian cada año: se cargan en el admin.
 
@@ -229,6 +237,15 @@ class Registro(models.Model):
         DESISTIO = "desistio", "Desistió"
         RETIRADO = "retirado", "Se retiró en el año"
 
+    class Alerta(models.TextChoices):
+        """El color con que se ve cada caso. Todo caso cae en una sola."""
+
+        SIN_ATENDER = "sin_atender", "Sin atender"
+        ATRASADA = "atrasada", "Atrasada"
+        EN_GESTION = "en_gestion", "En gestión"
+        EFECTIVA = "efectiva", "Matrícula efectiva"
+        NO_SIGUE = "no_sigue", "No sigue"
+
     class Responsable(models.TextChoices):
         ADMISION = "admision", "Admisión"
         DIRECCION = "direccion", "Dirección"
@@ -376,6 +393,17 @@ class Registro(models.Model):
         return cls._q_abierto(gestiones=None)
 
     @classmethod
+    def q_alerta(cls, alerta):
+        return {
+            cls.Alerta.SIN_ATENDER: cls.q_sin_contactar(),
+            cls.Alerta.ATRASADA: cls.q_vencido() & Q(gestiones__isnull=False),
+            cls.Alerta.EN_GESTION: cls._q_abierto(gestiones__isnull=False)
+            & (Q(compromiso=None) | Q(compromiso__gte=timezone.localdate())),
+            cls.Alerta.EFECTIVA: Q(estado__in=cls.ESTADOS_LOGRADOS),
+            cls.Alerta.NO_SIGUE: Q(estado__in=cls.ESTADOS_PERDIDOS),
+        }[alerta]
+
+    @classmethod
     def q_salida(cls):
         """Eran estudiantes del colegio y se fueron: no renovaron o se retiraron en el año."""
         return Q(estado__in=[cls.Estado.NO_CONTINUA, cls.Estado.RETIRADO])
@@ -395,6 +423,17 @@ class Registro(models.Model):
     @property
     def vencido(self):
         return not self.esta_cerrado and self.compromiso is not None and self.compromiso < timezone.localdate()
+
+    @property
+    def alerta(self):
+        """La misma regla de q_alerta. Requiere con_ultima_consulta()."""
+        if self.se_fue:
+            return self.Alerta.NO_SIGUE
+        if self.esta_cerrado:
+            return self.Alerta.EFECTIVA
+        if self.ultima_consulta is None:
+            return self.Alerta.SIN_ATENDER
+        return self.Alerta.ATRASADA if self.vencido else self.Alerta.EN_GESTION
 
     def estados_posibles(self, usuario):
         """Los de su tipo, según quién anota. Retirarse supone haber estado matriculado."""

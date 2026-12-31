@@ -17,7 +17,7 @@
   <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=renovar"><b>{{ totales.antiguos }}</b><span>antiguos sin renovar</span></a>
   <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=sae"><b>{{ totales.sae }}</b><span>SAE sin formalizar</span></a>
   <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&situacion=direccion"><b>{{ totales.direccion }}</b><span>casos derivados a Dirección</span></a>
-  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&vencidos=1"><b>{{ totales.vencidos }}</b><span>próximas acciones vencidas</span></a>
+  <a class="tarjeta" href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}&alerta=atrasada"><b>{{ totales.vencidos }}</b><span>próximas acciones vencidas</span></a>
   <a class="tarjeta" href="{% url 'matricula:tablas' %}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}#cursos"><b>{{ ocupacion }}%</b><span>del cupo ocupado{% if totales.vacantes is not None %}, {{ totales.vacantes }} vacantes informadas{% endif %}</span></a>
 </div>
 {% if totales.sin_consultas %}<p class="aviso">Nadie ha contactado todavía a {{ totales.sin_consultas }} familia{{ totales.sin_consultas|pluralize }} con el proceso abierto. Aparecen primero en el <a href="{{ url_registros }}?anio={{ anio }}&colegio={{ colegio.pk|default:'' }}">registro</a>.</p>{% endif %}
@@ -59,8 +59,12 @@
     {% include "matricula/_barras.html" with filas=situaciones titulo="g-situaciones" vacio="No quedan pendientes." %}
   </div>
   <div>
-    <h3 id="g-vias">De dónde vienen los nuevos</h3>
-    {% include "matricula/_barras.html" with filas=vias titulo="g-vias" vacio="Todavía no hay estudiantes nuevos." %}
+    <h3 id="g-vias">Nuevos: de dónde vienen y cuántos se matriculan</h3>
+    {% if vias %}<p class="leyenda muted"><span><i class="efectiva"></i>Matriculados</span><span><i class="barra"></i>En gestión</span><span><i class="no_sigue"></i>No siguen</span></p>
+    <ul class="barras" aria-labelledby="g-vias">
+      {% for v in vias %}<li data-dato="{{ v.efectivas }} matriculados, {{ v.en_gestion }} en gestión y {{ v.no_siguen }} no siguen"><span>{{ v.nombre }}: {{ v.efectivas }} de {{ v.total }} matriculados ({{ v.porcentaje }}%)</span>
+        <span class="eje" style="width:{{ v.ancho }}%">{% if v.efectivas %}<span class="barra efectiva" style="flex:{{ v.efectivas }}"></span>{% endif %}{% if v.en_gestion %}<span class="barra" style="flex:{{ v.en_gestion }}"></span>{% endif %}{% if v.no_siguen %}<span class="barra no_sigue" style="flex:{{ v.no_siguen }}"></span>{% endif %}</span></li>{% endfor %}
+    </ul>{% else %}<p class="muted">Todavía no hay estudiantes nuevos.</p>{% endif %}
   </div>
   <div>
     <h3 id="sal-anios">Salidas por año</h3>

@@ -19,10 +19,12 @@ from django.views.decorators.http import require_POST
 
 from . import nomina, permisos, planilla
 from .forms import GestionForm, NominaForm, RegistroForm, VacantesForm
-from .models import Colegio, Curso, Descarga, Etapa, Gestion, Nivel, Registro
+from .models import CICLOS, Colegio, Curso, Descarga, Etapa, Gestion, Nivel, Registro
 
 # Situaciones del listado: las nóminas que pide el nivel central y las demás.
 SITUACIONES = {
+    "nuevos": ("Nuevos (admisión)", Q(tipo=Registro.Tipo.NUEVO)),
+    "antiguos": ("Antiguos (renovación)", Q(tipo=Registro.Tipo.CONTINUIDAD)),
     "renovar": ("Antiguos sin renovar", Registro.q_por_renovar()),
     "sae": ("SAE sin formalizar", Registro.q_sae_pendiente()),
     "direccion": ("Derivados a Dirección", Registro.q_derivado()),
@@ -72,6 +74,25 @@ def _alcance(request, parametros):
     }
 
 
+def _filtrar_estado_y_nivel(registros, parametros):
+    """Los filtros por estado y nivel educativo que comparten el registro y Mi trabajo."""
+    estado, nivel = parametros.get("estado", ""), parametros.get("nivel", "")
+    if estado in Registro.Estado.values:
+        registros = registros.filter(estado=estado)
+    else:
+        estado = ""
+    if nivel in CICLOS:
+        registros = registros.filter(curso__nivel__in=CICLOS[nivel][1])
+    elif _entero(nivel) in Nivel.values:
+        registros = registros.filter(curso__nivel=_entero(nivel))
+    else:
+        nivel = ""
+    return registros, {
+        "estado": estado, "estados": Registro.Estado.choices, "nivel": nivel,
+        "ciclos": [(clave, nombre, [(str(n.value), n.label) for n in niveles]) for clave, (nombre, niveles) in CICLOS.items()],
+    }
+
+
 def _barras(filas):
     """Agrega a cada (nombre, cantidad) su largo y su porcentaje, de mayor a menor."""
     filas = sorted((f for f in filas if f[1]), key=lambda f: -f[1])
@@ -79,6 +100,20 @@ def _barras(filas):
     return [
         {"nombre": nombre, "n": n, "ancho": round(n / filas[0][1] * 85), "porcentaje": round(n / total * 100)}
         for nombre, n in filas
+    ]
+
+
+def _conversion(filas):
+    """Cuántos de cada grupo terminaron en matrícula efectiva, siguen en gestión o no siguen."""
+    filas = sorted(filas, key=lambda f: -f[1]["total"])
+    mayor = filas[0][1]["total"] if filas else 1
+    return [
+        {
+            "nombre": nombre, **f, "en_gestion": f["total"] - f["efectivas"] - f["no_siguen"],
+            "porcentaje": _porcentaje(f["efectivas"], f["total"]),
+            "ancho": max(round(f["total"] / mayor * 100), 1),
+        }
+        for nombre, f in filas
     ]
 
 
@@ -264,7 +299,11 @@ def resumen(request):
         "situaciones": _barras(
             [(estados[e], n) for e, n in pendientes.values_list("estado").annotate(n=Count("pk"))]
         ),
-        "vias": _barras([(vias[v], n) for v, n in nuevos.values_list("via").annotate(n=Count("pk"))]),
+        "vias": _conversion([(vias[f.pop("via")], f) for f in nuevos.values("via").annotate(
+            total=Count("pk"),
+            efectivas=Count("pk", filter=Q(estado__in=Registro.ESTADOS_LOGRADOS)),
+            no_siguen=Count("pk", filter=Q(estado__in=Registro.ESTADOS_PERDIDOS)),
+        )]),
         "avance": _porcentaje(totales["matriculados"], totales["potenciales"]),
         "ocupacion": _porcentaje(sum(c.matriculados for c in con_cupo), sum(c.cupo for c in con_cupo)),
         "salidas": _salidas_por_anio(alcance["registros_todos"]),
@@ -297,12 +336,21 @@ def registros_lista(request):
     registros = alcance["registros"].con_ultima_consulta()
     if situacion:
         registros = registros.filter(SITUACIONES[situacion][1])
-    solo_vencidos = request.GET.get("vencidos") == "1"
-    if solo_vencidos:
-        registros = registros.filter(Registro.q_vencido())
+    registros, filtros = _filtrar_estado_y_nivel(registros, request.GET)
     curso = alcance["cursos"].filter(pk=_entero(request.GET.get("curso"))).first()
     if curso:
         registros = registros.filter(curso=curso)
+    # Las cantidades respetan los demás filtros, para comparar por ejemplo un nivel con otro.
+    base = registros.order_by().values("pk")
+    alertas = [
+        (a.value, a.label, Registro.objects.filter(Registro.q_alerta(a), pk__in=base).distinct().count())
+        for a in Registro.Alerta
+    ]
+    alerta = request.GET.get("alerta", "")
+    if alerta in Registro.Alerta.values:
+        registros = registros.filter(pk__in=Registro.objects.filter(Registro.q_alerta(alerta)).values("pk"))
+    else:
+        alerta = ""
     # Primero a quienes nadie ha contactado y después los contactos más antiguos.
     registros = registros.order_by(F("ultima_consulta").asc(nulls_first=True), "estudiante", "pk")
     return render(request, "matricula/registros_lista.html", {
@@ -311,10 +359,12 @@ def registros_lista(request):
         "registros": Paginator(registros, 100).get_page(request.GET.get("pagina")),
         "curso": curso,
         "situacion": situacion,
-        "solo_vencidos": solo_vencidos,
+        **filtros,
+        "alerta": alerta,
+        "alertas": alertas,
         "filtros": urlencode({
             "anio": alcance["anio"], "colegio": alcance["colegio"].pk if alcance["colegio"] else "",
-            "situacion": situacion, "curso": curso.pk if curso else "", "vencidos": "1" if solo_vencidos else "",
+            "situacion": situacion, "curso": curso.pk if curso else "", "estado": filtros["estado"], "nivel": filtros["nivel"], "alerta": alerta,
         }),
         "situaciones": [(clave, nombre) for clave, (nombre, _) in SITUACIONES.items()],
     })
@@ -323,7 +373,7 @@ def registros_lista(request):
 @requiere(permisos.VER)
 def registro_detalle(request, pk):
     # Un registro de otro colegio responde 404, para no confirmar que existe.
-    registro = get_object_or_404(permisos.registros_visibles(request.user), pk=pk)
+    registro = get_object_or_404(permisos.registros_visibles(request.user).con_ultima_consulta(), pk=pk)
     form = None
     if request.user.has_perm(permisos.GESTIONAR):
         form = GestionForm(request.POST or None, registro=registro, usuario=request.user)
@@ -348,9 +398,9 @@ def registro_detalle(request, pk):
 def _colas():
     """Lo que espera cada caso abierto, en orden de urgencia. Se arma en cada visita porque depende de la fecha de hoy."""
     return {
-        "vencidos": ("Vencidos", Registro.q_vencido()),
+        "vencidos": ("Atrasados", Registro.q_vencido()),
         "hoy": ("Para hoy", Registro.q_para_hoy()),
-        "sin_contactar": ("Sin contactar", Registro.q_sin_contactar()),
+        "sin_contactar": ("Sin atender", Registro.q_sin_contactar()),
     }
 
 
@@ -371,12 +421,13 @@ def trabajo(request):
     casos = alcance["registros"]
     if responsable:
         casos = casos.filter(responsable=responsable)
+    casos, filtros_caso = _filtrar_estado_y_nivel(casos, request.GET)
     colas = _colas()
     cola = request.GET.get("cola", "")
     cola = cola if cola in colas else ""
     filtros = {
         "anio": alcance["anio"], "colegio": alcance["colegio"].pk if alcance["colegio"] else "",
-        "de": responsable, "cola": cola,
+        "de": responsable, "estado": filtros_caso["estado"], "nivel": filtros_caso["nivel"], "cola": cola,
     }
     volver = f"{reverse('matricula:trabajo')}?{urlencode(filtros)}"
 
@@ -409,6 +460,9 @@ def trabajo(request):
     pendiente = Q(pk__in=[])
     for _, filtro in colas.values():
         pendiente |= filtro
+    if filtros_caso["estado"] and not cola:
+        # Quien elige un estado quiere verlo completo, aunque hoy no toque contactar a nadie.
+        pendiente = Q()
     lista = casos.filter(colas[cola][1] if cola else pendiente).con_ultima_consulta().annotate(
         # Primero lo comprometido, desde lo más atrasado; después, a quien nadie ha contactado.
         intentos=Count("gestiones"),
@@ -420,6 +474,7 @@ def trabajo(request):
     hoy = timezone.localdate()
     return render(request, "matricula/trabajo.html", {
         **alcance,
+        **filtros_caso,
         "etapas": Etapa.situacion(alcance["anio"]),
         "pagina": pagina,
         "casos": [(r, ultimas.get(r.pk), _lee(ultimas.get(r.pk), request.user)) for r in pagina],
