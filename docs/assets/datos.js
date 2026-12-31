@@ -273,23 +273,23 @@ var PANEL_MATRICULA = {
   anios:{
     "2023":{cerrado:true, renovacionCerrada:true, vigente:819, capacidad:990, cupos:930, proyeccion:805, becados:52, montoBecas:27300000, arancel:700000,
       cursosInformados:22, morosidad:3900000, saeAsignados:70, saeMatriculados:58, otrasVias:13, porRenovar:800, renovados:772,
-      docsGenerados:843, docsFirmados:843,
+      docsGenerados:843, docsEnviados:843, docsFirmados:843,
       retiros:[["3° básico A",4],["6° básico A",5],["7° básico B",3],["I medio A",7],["II medio A",5]]},
     "2024":{cerrado:true, renovacionCerrada:true, vigente:826, capacidad:990, cupos:935, proyeccion:812, becados:55, montoBecas:29906250, arancel:725000,
       cursosInformados:22, morosidad:4800000, saeAsignados:67, saeMatriculados:55, otrasVias:13, porRenovar:805, renovados:780,
-      docsGenerados:848, docsFirmados:848,
+      docsGenerados:848, docsEnviados:848, docsFirmados:848,
       retiros:[["1° básico B",4],["4° básico A",3],["8° básico A",4],["I medio B",6],["III medio B",5]]},
     "2025":{cerrado:true, renovacionCerrada:true, vigente:838, capacidad:990, cupos:940, proyeccion:821, becados:58, montoBecas:32625000, arancel:750000,
       cursosInformados:22, morosidad:6200000, saeAsignados:66, saeMatriculados:55, otrasVias:14, porRenovar:812, renovados:790,
-      docsGenerados:859, docsFirmados:859,
+      docsGenerados:859, docsEnviados:859, docsFirmados:859,
       retiros:[["2° básico B",3],["5° básico A",4],["8° básico B",4],["I medio B",6],["III medio A",4]]},
     "2026":{renovacionCerrada:true, vigente:850, capacidad:990, cupos:950, proyeccion:832, becados:64, montoBecas:37440000, arancel:780000,
       cursosInformados:22, morosidad:18400000, saeAsignados:70, saeMatriculados:58, otrasVias:14, porRenovar:821, renovados:796,
-      docsGenerados:868, docsFirmados:868,
+      docsGenerados:868, docsEnviados:868, docsFirmados:868,
       retiros:[["1° básico A",3],["4° básico B",2],["7° básico A",4],["I medio A",5],["II medio B",3],["III medio A",1]]},
     "2027":{vigente:866, capacidad:990, cupos:990, proyeccion:null, becados:61, montoBecas:36600000, arancel:800000,
       cursosInformados:null, morosidad:0, saeAsignados:80, saeMatriculados:64, otrasVias:16, porRenovar:832, renovados:786,
-      docsGenerados:940, docsFirmados:866,
+      docsGenerados:940, docsEnviados:920, docsFirmados:866,
       retiros:[]}
   }
 };
@@ -344,6 +344,7 @@ var ESTADO_MATRICULA = {
 // seguimiento: gestiones con la familia, de lo más reciente a lo más antiguo.
 var CAPTACION = {
   anio:"2027",
+  corte:"2026-12-28", // día que toman como «hoy» las fechas de ejemplo; app.js las mueve al día actual
   equipo:["Encargado de admisión","Director"],
   // Situaciones que pasan al director y lo que debe decidir. La indecisión pasa después del segundo contacto.
   derivaciones:{
@@ -373,7 +374,7 @@ var CAPTACION = {
   motivos:ESTADO_MATRICULA.motivos,
   registros:[
     {tipo:"nuevo", colegio:0, estudiante:"Emilia Rojas", rut:"99.000.101-4", apoderado:"Carolina Rojas", telefono:"9 0000 0101", correo:"apoderado1@example.org", curso:"4° básico", origen:"Formulario web", estado:"Interesado", accion:"Llamar para orientar", responsable:"Encargado de admisión", plazo:"2026-12-29"},
-    {tipo:"nuevo", colegio:0, estudiante:"Martín Pérez", rut:"99.000.102-2", apoderado:"Javier Pérez", telefono:"9 0000 0102", correo:"apoderado2@example.org", curso:"1° básico", origen:"Asignación SAE", estado:"Acuerdo de reserva", accion:"Pedir certificado de nacimiento", motivo:"Faltan documentos", responsable:"Encargado de admisión", plazo:"2026-12-30",
+    {tipo:"nuevo", colegio:0, estudiante:"Martín Pérez", rut:"99.000.102-2", apoderado:"Javier Pérez", telefono:"9 0000 0102", correo:"apoderado2@example.org", curso:"1° básico", origen:"Asignación SAE", estado:"Acuerdo de reserva", accion:"Pedir certificado de nacimiento", motivo:"Faltan documentos", responsable:"Encargado de admisión", plazo:"2026-12-26",
       seguimiento:[
         {fecha:"2026-12-21", autor:"Encargado de admisión", medio:"Correo", nota:"Reserva acordada. Se envió la lista de documentos que faltan.", estado:"Acuerdo de reserva"}
       ]},
@@ -383,7 +384,7 @@ var CAPTACION = {
         {fecha:"2026-12-18", autor:"Encargado de admisión", medio:"Teléfono", nota:"La familia espera respuesta de otro colegio antes de decidir.", estado:"Contactado"}
       ]},
     {tipo:"nuevo", colegio:1, estudiante:"Matías Vera", rut:"99.000.104-9", apoderado:"Pedro Vera", telefono:"9 0000 0104", correo:"apoderado4@example.org", curso:"2° básico", origen:"Anótate en la Lista", estado:"Interesado", accion:"Avisar si hay vacante", responsable:"Encargado de admisión", plazo:"2027-01-04"},
-    {tipo:"nuevo", colegio:1, estudiante:"Antonia Muñoz", rut:"99.000.105-7", apoderado:"Daniela Muñoz", telefono:"9 0000 0105", correo:"apoderado5@example.org", curso:"I medio", origen:"Puertas abiertas", estado:"Visita agendada", accion:"Recibir a la familia", responsable:"Encargado de admisión", plazo:"2026-12-30",
+    {tipo:"nuevo", colegio:1, estudiante:"Antonia Muñoz", rut:"99.000.105-7", apoderado:"Daniela Muñoz", telefono:"9 0000 0105", correo:"apoderado5@example.org", curso:"I medio", origen:"Puertas abiertas", estado:"Visita agendada", accion:"Recibir a la familia", responsable:"Encargado de admisión", plazo:"2026-12-28",
       seguimiento:[
         {fecha:"2026-12-22", autor:"Encargado de admisión", medio:"Teléfono", nota:"La familia quiere conocer el colegio. Se agenda visita.", estado:"Visita agendada"}
       ]},

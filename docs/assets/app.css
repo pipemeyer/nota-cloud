@@ -107,7 +107,24 @@ thead tr:last-child th{border-bottom:0.5px solid var(--line)}
 .graficos [data-dato]:hover::after{content:attr(data-dato);position:absolute;z-index:1;bottom:100%;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
 .barras [data-dato]:hover::after{bottom:auto;top:2px;left:auto;right:0;transform:none}
 .captacion th,.captacion td{padding-left:8px;padding-right:8px}
-#cap-resumen{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.alertas{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+button.dato{text-align:left;color:var(--text);min-height:44px;white-space:normal}
+button.dato>span{display:block}
+button.dato[aria-pressed=true]{outline:2px solid var(--tono);outline-offset:-1px}
+.alerta-sinatender{--tono:var(--malo-texto)}
+.alerta-atrasada{--tono:var(--warn)}
+.alerta-gestion{--tono:var(--accent)}
+.alerta-efectiva{--tono:var(--ok)}
+.alerta-nosigue{--tono:var(--muted)}
+button.dato[data-alerta]{border-left:4px solid var(--tono)}
+button.dato .nombre,button.dato .valor{color:var(--tono)}
+button.dato .nombre{font-size:13px;font-weight:600}
+#cap-filas tr{box-shadow:inset 4px 0 0 var(--tono,transparent)}
+#cap-filas th{padding-left:14px}
+.alerta{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid var(--tono);color:var(--tono);white-space:nowrap}
+.alerta-sinatender .alerta{background:var(--tono);color:var(--card)}
+.estado{display:block;margin-top:4px}
+@media (max-width:700px){.captacion td .alerta{justify-self:start}.captacion td .estado{grid-column:2;margin:0}#cap-filas th{padding-left:0}}
 @media (min-width:1100px){#cap-filas td:nth-child(3){white-space:nowrap}}
 .captacion button{min-height:44px;padding:7px 10px;font-size:14px;white-space:nowrap;justify-self:start}
 @media (max-width:700px){.captacion tbody th,.captacion td{padding-left:0;padding-right:0}}
