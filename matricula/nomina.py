@@ -104,6 +104,7 @@ def _correo(valor):
 
 def _filas(archivo):
     """Las filas del archivo como (número, {columna: valor}). Lee solo la primera hoja."""
+    libro = None
     try:
         with ZipFile(archivo) as comprimido:
             if sum(parte.file_size for parte in comprimido.infolist()) > MAX_DESCOMPRIMIDO:
@@ -131,6 +132,9 @@ def _filas(archivo):
     except (BadZipFile, KeyError, ValueError, IndexError, AttributeError, TypeError, OSError, SyntaxError):
         # SyntaxError incluye el XML mal formado.
         raise ValidationError("No se pudo leer. Tiene que ser un Excel (.xlsx) con la nómina en la primera hoja.")
+    finally:
+        if libro:
+            libro.close()
 
 
 def _leer_fila(fila, anio):

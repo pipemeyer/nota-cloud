@@ -1,7 +1,9 @@
+from importlib import import_module
 from datetime import date, timedelta
 from io import BytesIO, StringIO
 from unittest.mock import patch
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
@@ -483,6 +485,13 @@ class TrabajoTests(Base):
         self.assertRedirects(self.client.post(url, datos), f"{self.url}?anio=2027&colegio=&de=admision&cola=")
         self.assertEqual(self.sae.gestiones.get().nota, "Vendrá")
 
+    def test_avisa_que_la_fecha_vencida_se_reemplaza(self):
+        ayer = self.hoy - timedelta(days=1)
+        self.anotar(self.antiguo, E.CONTACTADO, self.encargado, fecha=ayer, compromiso=ayer)
+        self.assertContains(self.ver(caso=self.antiguo.pk), f"Vencía el {ayer:%d-%m-%Y}. Es el próximo día hábil.")
+        self.anotar(self.sae, E.CONTACTADO, self.encargado)
+        self.assertNotContains(self.ver(caso=self.sae.pk), "Es el próximo día hábil.")
+
     def test_no_contesto_con_un_clic(self):
         self.anotar(self.antiguo, E.INDECISION, self.encargado)
         self.client.post(f"{self.url}?caso={self.antiguo.pk}", {"sin_respuesta": "1"})
@@ -730,6 +739,18 @@ class CargaFicticiaTests(TestCase):
     def test_en_la_demo_no_muestra_claves_al_azar(self):
         with self.assertRaises(CommandError):
             call_command("cargar_matricula_ficticia", usuarios_demo=True)
+
+
+class MigracionAdmisionTests(TestCase):
+    def test_si_ya_existen_los_dos_grupos_las_personas_pasan_al_nuevo(self):
+        migracion = import_module("matricula.migrations.0002_admision_y_nominas")
+        anterior = Group.objects.create(name="Encargado de admisión y matrícula")
+        nuevo, _ = Group.objects.get_or_create(name="Encargado de admisión")
+        persona = get_user_model().objects.create_user("persona", password="x")
+        persona.groups.add(anterior)
+        migracion.dejar_a_admision(apps, None)
+        self.assertEqual(list(persona.groups.all()), [nuevo])
+        self.assertFalse(Group.objects.filter(pk=anterior.pk).exists())
 
 
 class RolesTests(TestCase):

@@ -6,8 +6,15 @@ from django.db import migrations, models
 def dejar_a_admision(apps, schema_editor):
     """El seguimiento es de admisión: cambia el nombre del grupo y toma los casos del profesor jefe."""
     Group = apps.get_model("auth", "Group")
-    if not Group.objects.filter(name="Encargado de admisión").exists():
-        Group.objects.filter(name="Encargado de admisión y matrícula").update(name="Encargado de admisión")
+    anterior = Group.objects.filter(name="Encargado de admisión y matrícula").first()
+    nuevo = Group.objects.filter(name="Encargado de admisión").first()
+    if anterior and nuevo:
+        # Ya existían los dos: las personas pasan al nuevo, para que nadie pierda el acceso.
+        nuevo.user_set.add(*anterior.user_set.all())
+        anterior.delete()
+    elif anterior:
+        anterior.name = "Encargado de admisión"
+        anterior.save()
     apps.get_model("matricula", "Registro").objects.filter(responsable="profesor").update(responsable="admision")
 
 

@@ -65,8 +65,11 @@ class GestionForm(forms.Form):
     def __init__(self, *args, registro, usuario, **kwargs):
         # Una fecha que ya pasó no sirve para lo que sigue: se propone el próximo día hábil.
         hoy = timezone.localdate()
-        compromiso = registro.compromiso
+        compromiso, ayuda = registro.compromiso, ""
         if compromiso is None or compromiso < hoy:
+            ayuda = "Es el próximo día hábil. Cámbiala si acordaste otra."
+            if compromiso:
+                ayuda = f"Vencía el {compromiso:%d-%m-%Y}. {ayuda}"
             compromiso = proximo_dia_habil(hoy)
         kwargs["initial"] = {
             "fecha": timezone.localdate(), "estado": registro.estado, "proxima_accion": registro.proxima_accion,
@@ -76,6 +79,7 @@ class GestionForm(forms.Form):
         }
         super().__init__(*args, **kwargs)
         self.fields["estado"].choices = [(e.value, e.label) for e in registro.estados_posibles(usuario)]
+        self.fields["compromiso"].help_text = ayuda
         self.fields["fecha"].widget.attrs["max"] = timezone.localdate().isoformat()
 
 

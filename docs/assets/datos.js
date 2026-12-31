@@ -81,7 +81,7 @@ var MODULOS = [
       columnas:["Información y acciones","Información financiera","Alcance"],
       filas:[
         {funcion:"Director", celdas:["Matrícula, admisión y seguimiento","Solo si está autorizado","Su colegio"]},
-        {funcion:"Encargado de admisión", celdas:["Familias interesadas, cupos, ingresos nuevos y seguimiento de todas las familias","Sin acceso a importes","Cursos asignados"]},
+        {funcion:"Encargado de admisión", celdas:["Familias interesadas, cupos, ingresos nuevos y seguimiento de todas las familias","Sin acceso a importes","Su colegio"]},
         {funcion:"Encargado de matrícula", celdas:["Renovaciones, fichas, firmas y retiros","Sin acceso a importes","Cursos asignados"]},
         {funcion:"Comisión de becas", celdas:["Antecedentes y resolución de becas","Solo beneficio y datos pertinentes","Convocatoria asignada"]},
         {funcion:"Recaudación / administración", celdas:["Aranceles, pagos, recibos y convenios","Consulta y operación autorizadas","Colegio asignado"]},
